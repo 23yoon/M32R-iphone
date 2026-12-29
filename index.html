@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>M32R Assistant Program</title>
+<meta name="claude:search" content="설정이 비어 있는 M32R 믹서 시뮬레이터. M32나 X32의 scene 파일(.scn)을 넣으면 채널 이름, 색, 페이더, 라우팅, EQ가 채워지고, 문제를 검색하면 누를 곳을 한 단계씩 보여 준다. 음향 콘솔 연습, 라우팅 확인용 한국어 도구.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="M32R Assistant"><meta name="theme-color" content="#262524">
+<style>body{padding-bottom:env(safe-area-inset-bottom)!important}</style>
+<style>
+:root{--bg:#1d1c1b;--pan:#2d2b29;--line:#56524d;--ink:#f6f3ec;--dim:#bdb6ab;--blue:#7cc6ff;--red:#ff5545;--hot:#fff04a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.5 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all}
+main{max-width:1240px;margin:auto;padding:20px 16px 48px}
+h1{font-size:32px;line-height:1.1;margin:0 0 12px;font-weight:800}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+html,body{height:100%}body{display:flex;flex-direction:column;background:#121110}
+header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;height:60px;padding:0 16px;background:#262524;position:relative;z-index:9}
+h1{margin:0;font-size:17px;font-weight:800;white-space:nowrap}
+form{position:relative;flex:0 1 340px}
+#q{width:100%;height:44px;border:1px solid #77716a;border-radius:22px;background:#121110;padding:0 50px 0 46px;font-size:16px}
+#mic{position:absolute;right:2px;top:2px;width:40px;height:40px;border:0;border-radius:50%;background:var(--blue);color:#0c1a26;display:grid;place-items:center}#mic.on{background:#ff4a3a;color:#fff;animation:pu 1s infinite alternate}@keyframes pu{to{box-shadow:0 0 0 7px #ff4a3a55}}
+#say{position:absolute;right:0;top:50px;width:min(360px,92vw);background:var(--ink);color:#191714;border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.45;box-shadow:0 8px 30px #000}#ex .who{display:flex;gap:6px;padding:4px 4px 8px}#ex .who button{width:auto;flex:1;min-height:44px;padding:0 4px;text-align:center;background:#191714;color:#fff;font-weight:600;font-size:15px;white-space:nowrap}
+#q::placeholder{color:#a69f94}
+form>button:first-child{position:absolute;left:2px;top:0;width:44px;height:44px;border:0;background:none;display:grid;place-items:center}
+#ex{position:absolute;right:0;top:50px;width:min(360px,92vw);max-height:70vh;overflow:auto;background:var(--ink);border-radius:10px;padding:6px;box-shadow:0 8px 30px #000}
+#ex button{display:block;width:100%;min-height:44px;border:0;border-radius:6px;background:none;color:#191714;text-align:left;padding:8px 12px}
+#ex button:hover,#ex button:focus-visible{background:#ddd5c4}
+#app{flex:1;min-height:0;display:flex;flex-direction:column}
+#mix{flex:1;min-height:0;position:relative;overflow:hidden}
+#zb{position:absolute;right:10px;bottom:10px;z-index:7;display:flex;gap:6px}#zb button{min-width:46px;height:46px;border:1px solid #77716a;border-radius:23px;background:#262524ee;color:#fff;font-size:22px;font-weight:700;line-height:1;touch-action:manipulation}#zb #z0{font-size:15px;padding:0 14px}
+@keyframes blk{0%,32%{background:#ffb040;box-shadow:0 0 10px #ffb040}33%,100%{background:transparent;box-shadow:none}}.hit.blk{animation:blk 1s infinite}
+#panel{flex:none;background:var(--ink);color:#191714;padding:12px 16px;position:relative}
+#panel.lock{background:#ffcfc7}
+#cap{height:112px;overflow-y:auto;padding-right:44px}#panel.ask #cap{height:auto;max-height:46vh}#cap b{font-size:20px;line-height:1.35;display:block}#cap small{font-size:14px;color:#57503f;display:block}
+.chip{min-height:44px;padding:0 16px;border:1px solid #8b8371;border-radius:22px;background:#fff;color:#191714;margin:8px 6px 0 0}
+#x{position:absolute;right:6px;top:6px;width:44px;height:44px;border:0;background:none;font-size:24px;line-height:1}
+#ctl{flex:none;display:flex;gap:8px;padding:8px 16px;background:var(--ink);color:#191714;z-index:6}#ctl button{flex:1;height:50px;touch-action:manipulation;border:1px solid #8b8371;border-radius:6px;background:#fff;font-weight:600}#ctl #nx{background:#191714;color:#fff04a;border:0;font-weight:800}#ctl button:disabled{opacity:.35;cursor:default}
+@media(min-width:900px){#app{flex-direction:row-reverse}#panel{width:360px;padding:24px 20px 90px}#panel #cap,#panel.ask #cap{height:100%;max-height:none}#cap b{font-size:24px;margin:8px 0}#cap small{font-size:16px}#ctl{position:fixed;right:0;bottom:0;width:360px;padding:16px 20px}}
+#hw{position:absolute;inset:0;overflow:hidden}
+#hw,#ph{touch-action:none}#ph{position:absolute;left:0;top:0;transform-origin:0 0;aspect-ratio:1460/1890}
+#ph>svg{position:absolute;inset:0;width:100%;height:100%}
+#ph .q{display:contents}#ph .q>*,.hb{position:absolute;transform:translate(-50%,-50%)}
+.hb{width:2.95%;height:2%;border-radius:24%;display:grid;place-items:center;font:700 .74cqw/1.1 sans-serif;color:#3b3c55;text-align:center}
+.hb.on,#sof.on{background:#ff8a3a!important}
+#ph{container-type:inline-size}
+.q .sl{width:2.75%;height:2.12%;border-radius:50%}.q .sl.on{background:#45d2ff}
+.q .m{width:3.3%;height:1.95%;border-radius:30%;border:0;padding:0;font-size:0}.q .m.on{background:#ff6a5a}
+.q .nm{width:4.5%;height:2.6%;border:0;border-radius:2px;background:var(--c);color:#14140f;font:700 .98cqw/1.25 sans-serif;white-space:pre;text-align:center;overflow:hidden;display:grid;place-items:center}
+.q .cp{width:3.5%;height:auto;margin:0;background:none;transition:left .9s,top .9s}.q .cp::after{content:none}
+.q .cp svg{display:block;width:100%}.q .cp b{position:absolute;left:88%;top:30%;background:var(--hot);color:#191714;border-radius:3px;padding:2px 7px;font-size:16px;z-index:4;white-space:nowrap;line-height:1.2}
+#ph .hot{position:absolute;box-shadow:0 0 0 4px var(--hot),0 0 16px 5px var(--hot)}#ph .cp.hot{box-shadow:none;filter:drop-shadow(0 0 3px var(--hot)) drop-shadow(0 0 5px var(--hot))}
+#cur{position:absolute;left:0;top:0;width:26px;height:26px;margin:4px 0 0 -5px;transition:transform .7s;pointer-events:none;z-index:5;opacity:0}
+#tag{position:absolute;top:28px;left:-6px;background:var(--hot);color:#191714;font-weight:800;font-size:16px;line-height:1.2;padding:4px 9px;border-radius:5px;white-space:nowrap;box-shadow:0 2px 8px #000}#tag.l{left:auto;right:4px}#tag:empty{display:none}#cur.p svg{transform:scale(.78)}#cur svg{transition:transform .15s;transform-origin:30% 10%;filter:drop-shadow(0 3px 3px #000)}
+
+[hidden]{display:none!important}
+#ph>svg.scv{position:absolute;left:58.36%;top:7.14%;width:23.42%;height:11.75%;inset:auto;left:58.36%;top:7.14%;cursor:pointer;z-index:1}
+.led{position:absolute;transform:translate(-50%,0);width:1%;background:linear-gradient(#ff6a3a,#ffd24a);border-radius:2px;pointer-events:none}
+#zoom{position:absolute;z-index:6;left:12px;right:12px;bottom:12px;max-width:520px;margin:auto;background:#0b1a28;border:2px solid var(--blue);border-radius:10px;padding:6px;box-shadow:0 8px 30px #000}#zoom svg{display:block;width:100%}
+#zoom button{position:absolute;right:0;top:0;width:44px;height:44px;border:0;background:none;font-size:24px;line-height:1}
+#info{flex:none;display:flex;gap:12px;align-items:center;min-height:62px;padding:8px 16px;background:#262524}#info p{max-height:84px;overflow-y:auto;margin:0;flex:1;font-size:15px;line-height:1.4}#info b{color:var(--hot)}#info em{font-style:normal;color:#ff9a8d;font-weight:600}
+#info .tl{display:flex;gap:6px;flex:none}#nf{all:unset;display:flex;gap:8px;align-items:center;flex-wrap:wrap}#nf input{height:44px;width:180px;max-width:100%;border:1px solid var(--blue);border-radius:8px;background:#121110;padding:0 12px;font-size:16px}#nf button{all:unset;cursor:pointer;height:44px;padding:0 16px;border-radius:8px;background:var(--blue);color:#0c1a26;font-weight:800}
+@media(max-width:699px){#info{flex-wrap:wrap}#info p{flex:1 0 100%}#info .tl{width:100%}#info .tl button{flex:1;padding:0 6px}}
+#card{position:absolute;z-index:8;left:16px;right:16px;top:50%;transform:translateY(-50%);max-width:420px;margin:auto;background:var(--ink);color:#191714;border-radius:14px;padding:20px;box-shadow:0 12px 50px #000}#card h2{margin:0 0 6px;font-size:21px;line-height:1.25;overflow-wrap:anywhere}#card p{margin:0 0 14px;font-size:15px}#card .bs{display:grid;gap:8px}#card label,#card button{display:grid;place-items:center;min-height:50px;border-radius:9px;border:1px solid #8b8371;background:#fff;font-weight:700;cursor:pointer}#card label{background:#191714;color:#fff04a;border:0}#card label:focus-within{outline:3px solid var(--blue)}#card input{position:absolute;opacity:0;width:1px;height:1px}
+#info button{flex:none;min-height:44px;padding:0 14px;border:1px solid #77716a;border-radius:8px;background:none;font-weight:600}
+.hit{position:absolute;transform:translate(-50%,-50%);cursor:pointer}.hit.on{background:#ff8a3a}.hit[aria-label^="화면"].on{background:#ff8a3a77;box-shadow:0 0 0 2px #ff8a3a}.hit[aria-label="채널 SOLO"].on{background:#ffe04a}
+#hw.pan{cursor:grab}.hit.k{cursor:ns-resize;touch-action:none}.hit.k i{position:absolute;inset:0}.hit.k i::after{content:"";position:absolute;left:calc(50% - 1px);top:8%;width:3px;height:22%;background:#ffb15c;border-radius:2px}
+.hb,.sl,.m{cursor:pointer}.q .m.dm{background:repeating-linear-gradient(45deg,#ff6a5a 0 3px,#c9c9ec 3px 6px)}.q[data-lk="1"] .cp svg{opacity:.55}.q[data-lk="1"] .cp,.q[data-lk="1"] .m{cursor:not-allowed}.q[data-lk="1"] .cp::before{content:"";position:absolute;z-index:2;left:-6%;top:22%;width:112%;aspect-ratio:1;border-radius:50%;background:#e5382a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.500'%3E%3Crect x='6' y='11' width='12' height='8' rx='1.500' fill='white'/%3E%3Cpath d='M8.500 11V8a3.500 3.500 0 0 1 7 0v3'/%3E%3C/svg%3E") center/92% no-repeat}.no{animation:nono .3s}@keyframes nono{25%{margin-left:-4px}75%{margin-left:4px}}.cp{cursor:grab;touch-action:none}.drag,.drag *{transition:none!important;cursor:grabbing}
+@media(hover:hover){.hit:hover,.hb:hover,.sl:hover,.m:hover{box-shadow:0 0 0 2px #fff}}
+#ph.lock>*{pointer-events:none}
+aside{scrollbar-color:#77716a #1b1a19;display:none;flex:none;background:#1b1a19;overflow-y:auto;padding:8px 8px 14px;font-size:13px;line-height:1.25}
+aside i{white-space:nowrap}aside .emp{color:#8d867b}aside h2{font-size:14px;margin:8px 6px 3px;color:var(--hot)}aside h2:first-child{margin-top:0}aside h2 em{font-style:normal;color:#ff8a7a;font-size:13px}
+aside button{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:4px;align-items:center;width:100%;min-height:28px;border:0;border-radius:5px;background:none;text-align:left;padding:1px 6px}@media(pointer:coarse){aside button{min-height:32px}}
+aside button:hover{background:#383532}aside button.sel{background:#10405c}aside button.off span{color:#ff8a7a}aside button[disabled]{color:#8d867b;cursor:default;background:none}aside i{font-style:normal;color:var(--dim)}aside span{font-variant-numeric:tabular-nums;color:var(--dim)}
+#im,#rb{flex:none;height:44px;padding:0 14px;border:1px solid #77716a;border-radius:22px;background:none;font-weight:600;font-size:15px}#rb{margin-left:auto}header{gap:10px}
+@media(min-width:900px){aside{display:block;width:max(236px,min(300px,(100vw - (100vh - 122px)*.7725)/2))}body.nl #rl{display:none}#zoom{position:fixed;left:12px;right:auto;top:auto;bottom:74px;width:max(280px,min(340px,(100vw - (100vh - 122px)*.7725)/2 - 24px));max-width:none}}
+@media(min-width:900px) and (max-width:1199px){body.gd #rl{width:226px}#panel{width:300px!important}#ctl{width:300px!important;padding:16px 14px!important}}
+aside button.now{background:var(--hot);color:#191714}aside button.now i,aside button.now span{color:#191714!important}#rb[aria-expanded=true]{background:var(--ink);color:#191714}
+@media(min-width:1300px){#zoom{left:auto;right:12px;top:72px;bottom:auto;width:max(240px,min(420px,(100vw - 300px - (100vh - 122px)*.7725)/2 - 24px))}}
+@media(max-width:899px){#app{display:grid;grid-template:auto minmax(0,1fr)/auto minmax(0,1fr)}#panel{grid-area:1/1/2/3}#rl{grid-area:2/1}#mix{grid-area:2/2}body.rt #rl{display:block;width:216px}}
+@media(max-width:559px){#app{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}#panel{grid-area:1/1}#rl{grid-area:2/1}#mix{grid-area:3/1}body.rt #rl{width:auto;height:190px;border-bottom:2px solid #77716a}body.gd.rt #rl{height:104px}}
+@media(max-width:899px){h1{white-space:normal;font-size:15px;line-height:1.2;flex:0 1 auto}}
+@media(max-width:520px){h1{display:none}header form{width:auto;flex:1}}
+</style>
+<header><h1>M32R Assistant Program</h1><button type="button" id="rb" aria-expanded="false">라우팅</button>
+<button type="button" id="im">설정</button>
+<form id="f" role="search"><button aria-label="검색"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#f6f3ec" stroke-width="2.500" stroke-linecap="round"><circle cx="8.500" cy="8.500" r="6"/><path d="M13 13l5 5"/></svg></button><input id="q" aria-label="문제 검색" autocomplete="off" placeholder="어떤 문제가 생겼나요?"><button type="button" id="mic" aria-label="말로 검색"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="1.500" width="6" height="10.500" rx="3"/><path d="M3.500 9.500a6.500 6.500 0 0 0 13 0M10 16v2.500"/></svg></button><div id="ex" hidden></div><div id="say" role="status" hidden></div></form></header>
+<div id="app"><section id="panel" hidden><button id="x" aria-label="닫기">×</button><div id="cap" aria-live="polite"></div></section>
+<div id="mix"><div id="card" hidden><h2 id="ct"></h2><p id="cn"></p><div class="bs"><label>설정 파일 고르기<input type="file" id="cf"></label><button type="button" id="cz">백지로 되돌리기</button><button type="button" id="cx"></button></div><p style="margin:12px 0 0;font-size:13px;color:#57503f;text-align:center">버전 1.2 · 한국말 이름 검색, 어사인 1~4</p></div><div id="zoom" hidden><div id="zs"></div><button type="button" id="zx" aria-label="화면 닫기">×</button></div><div id="zb"><button type="button" id="z0" hidden>전체</button><button type="button" id="zm" aria-label="축소" hidden>−</button><button type="button" id="zp" aria-label="확대">＋</button></div><div id="hw" aria-label="M32R 믹서 그림"></div><div id="cur"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M8 2.5c1 0 1.8.8 1.8 1.8v6l6.9 1.3c1.5.3 2.5 1.6 2.3 3.1l-.6 4.3c-.2 1.7-1.6 3-3.4 3h-3.700c-1.100 0-2.100-.5-2.800-1.300L4.200 15.600c-.6-.8-.5-1.900.3-2.500.7-.5 1.600-.4 2.200.200V4.300C6.200 3.300 7 2.500 8 2.500z" fill="#fff" stroke="#111" stroke-width="1.300"/></svg><span id="tag"></span></div></div><aside id="rl" aria-label="라우팅 목록"></aside></div>
+<div id="ctl" hidden><button id="pv">이전</button><button id="nx">다음</button><button id="re">처음부터</button></div>
+<div id="info"><p id="msg" aria-live="polite"></p><span class="tl"><button id="nmb">이름</button><button id="lk">잠그기</button><button id="rs">처음 상태로</button></span></div>
+<script>
+{
+const $=i=>document.getElementById(i),M=[],INF=-99;
+const P='#ffb454',H='#8fe3b0',Y='#dfe838',F='#f571f3',R='#ff5545',B=['#22e04a','#ff4a4a','#dff02c','#dcecff','#7084ff'],W='#f6f3ec',C='#77dce0';
+const S=[],add=(id,no)=>S.push({id,no,nm:'',c:'#8a8780',v:INF,mu:false});
+for(let i=1;i<33;i++)add('c'+i,'Ch '+i);for(let i=1;i<9;i++)add('a'+i,'Aux '+i);for(let i=1;i<5;i++)for(const x of'LR')add('f'+i+x,'Fx '+i+x);
+for(let i=1;i<17;i++)add('b'+i,'Bus '+i);for(let i=1;i<7;i++)add('m'+i,'Matrix '+i);add('mc','Main M/C');for(let i=1;i<9;i++)add('d'+i,'DCA '+i);add('lr','Main LR');
+const COL={GN:'#22e04a',RD:'#ff4a4a',YE:'#dff02c',WH:'#dcecff',BL:'#7084ff',MG:'#f571f3',CY:'#55d8e0',OF:'#8a8780'};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+/* everything that comes from a scene file, plus the user's own names and locks */
+let SC={},CFG={raw:'',file:'',al:{},lock:[],link:{},fx:[],asg:[],out:[],talk:[0,0]};
+const path=id=>{const n=id.slice(1).padStart(2,'0');return id=='lr'?'/main/st':id=='mc'?'/main/m':id[0]=='f'?'/fxrtn/'+String((id[1]-1)*2+(id[2]=='L'?1:2)).padStart(2,'0'):({c:'/ch/',a:'/auxin/',b:'/bus/',m:'/mtx/',d:'/dca/'})[id[0]]+(id[0]=='d'?id[1]:n)};
+const FXN={PLAT:'플레이트 리버브',HALL:'홀 리버브',AMBI:'앰비언스',RPLT:'리치 플레이트',ROOM:'룸 리버브',CHAM:'챔버 리버브',VREV:'빈티지 리버브',VRM:'빈티지 룸',GATE:'게이트 리버브',RVRS:'리버스 리버브',DLY:'스테레오 딜레이','3TAP':'3탭 딜레이','4TAP':'4탭 딜레이',CRS:'코러스',FLNG:'플랜저',PHAS:'페이저',DIMC:'디멘션',PIT:'피치',GEQ:'그래픽 EQ',GEQ2:'그래픽 EQ',TEQ:'그래픽 EQ',DES:'디에서'};
+const fxt=(f,ms)=>f.rv?'잔향 '+(ms/1000).toFixed(2)+'초':'간격 '+Math.round(ms)+'ms';
+const num=x=>{if(x===undefined||x=='-oo')return INF;const m=x.match(/^([+-]?\d+)k(\d*)$/);return m?+(m[1]+'.'+(m[2]||0))*1000:parseFloat(x)||0};
+/* fill the console from scene text ('' = empty console) */
+function setup(raw){const L={};for(const l of raw.split(/\r?\n/))if(l[0]=='/'){const p=(l.match(/"[^"]*"|\S+/g)||[]).map(x=>x.replace(/^"|"$/g,''));L[p[0]]=p.slice(1)}
+ const g=k=>L[k]||[],bits=x=>[...(x||'%').slice(1)].reverse().flatMap((b,i)=>b=='1'?[i+1]:[]);SC={};
+ S.forEach(s=>{const id=s.id,p=path(id),D=id[0]=='d',cf=g(p+'/config'),mx=D?[g(p)[0],g(p)[1]]:g(p+'/mix'),inp=/^[caf]/.test(id),c=SC[id]={name:cf[0]||'',col:cf[2]||'OF',on:mx[0]!='OFF',v:num(mx[1]),grp:bits(g(p+'/grp')[0])};
+  if(D)return;const hasEq=inp?[1,2,3,4]:[1,3,4,6];c.eq=g(p+'/eq')[0]=='ON';c.b=hasEq.map((k,i)=>{const q=g(p+'/eq/'+k);return q.length?q.slice(1,4).map(num):[[125,500,2000,10000][i],0,2]});c.et=hasEq.map((k,i)=>g(p+'/eq/'+k)[0]||'PEQ');
+  if(inp||id[0]=='b'){c.lr=mx.length?mx[2]=='ON':inp;c.pan=num(mx[3]||'0');c.mono=mx[4]=='ON'}
+  if(id[0]!='a'&&id[0]!='f'){const y=g(p+'/dyn');c.comp=y[0]=='ON';c.ct=y.length?num(y[4]):0;c.cr=y.length?num(y[5]):3}
+  if(id[0]=='c'){const q=g(p+'/gate'),a=g(p+'/preamp');c.gate=q[0]=='ON';c.gt=q.length?num(q[2]):-80;c.lc=a[2]=='ON';c.lf=a.length?num(a[4]):20;c.ph=a[1]=='ON';
+   /* input block routing decides which preamp feeds the channel */
+   const n=+id.slice(1)-1,k=(g('/config/routing/IN')[n>>3]||['AN1-8','AN9-16','AN17-24','AN25-32'][n>>3]).match(/^(AN|A|B)(\d+)/),h=k&&({AN:0,A:32,B:80})[k[1]]+(+k[2]-1)+n%8,q2=k&&g('/headamp/'+String(h).padStart(3,'0'));if(k){c.gain=q2.length?num(q2[0]):0;c.p48=q2[1]=='ON'}}
+  if(inp||id[0]=='b'||id=='lr'||id=='mc'){c.s={};const N=inp?16:6,t=inp?'b':'m';for(let i=1;i<=N;i++){const z=k=>String(k).padStart(2,'0'),q=g(p+'/mix/'+z(i)),o=g(p+'/mix/'+z(i%2?i:i-1));c.s[t+i]=[num(q[1]),q[0]!='OFF'?1:0,o[3]=='PRE'||o[3]=='EQ->'||o[3]=='<-EQ'||o[3]=='IN/LC'?0:1]}}});
+ const lk=(k,pre,n)=>{const q=g('/config/'+k);for(let i=0;i<n/2;i++)if(q[i]=='ON'){CFG.link[pre+(2*i+1)]=pre+(2*i+2);CFG.link[pre+(2*i+2)]=pre+(2*i+1)}};CFG.link={};lk('chlink','c',32);lk('auxlink','a',8);lk('buslink','b',16);lk('mtxlink','m',6);g('/config/fxlink').forEach((v,i)=>{if(v=='ON'&&i<4){CFG.link['f'+(i+1)+'L']='f'+(i+1)+'R';CFG.link['f'+(i+1)+'R']='f'+(i+1)+'L'}});
+ CFG.fx=[1,2,3,4].map(n=>{const t=g('/fx/'+n)[0]||'',p=g('/fx/'+n+'/par'),src=(g('/fx/'+n+'/source')[0]||'').match(/^MIX(\d+)/),rv=/^(PLAT|HALL|AMBI|RPLT|ROOM|CHAM)$/.test(t)&&!!p[1],ms=t=='DLY'?num(p[1]):rv?num(p[1])*1000:0;return{t,rv,n:FXN[t]||t||'비어 있음',ms,d:ms?fxt({rv},ms):'',src:src?'b'+src[1].replace(/^0/,''):''}});
+ const idx=[...LYs('c',32),...LYs('a',8),'f1L','f1R','f2L','f2R','f3L','f3R','f4L','f4R',...LYs('b',16),...LYs('m',6),'lr','mc'],btn=g('/config/userctrl/A/btn');
+ CFG.asg=Array.from({length:8},(_,i)=>{const c=btn[i]||'-';let m;if((m=c.match(/^O(\d+)$/))&&idx[+m[1]])return{k:'mute',id:idx[+m[1]]};if((m=c.match(/^X(\d)/))&&+m[1]<4)return{k:'fx',n:+m[1]};return{k:c=='-'||c=='P0000'?'none':'etc',c}});
+ const src=n=>n==1?'Main L':n==2?'Main R':n==3?'Main M/C':n>3&&n<20?'Bus '+(n-3):n>19&&n<26?'Matrix '+(n-19):n>25&&n<58?'Ch '+(n-25)+' 직접':n?'기타':'없음';
+ CFG.out=raw?Array.from({length:8},(_,i)=>src(+(g('/outputs/main/'+String(i+1).padStart(2,'0'))[0]||0))):[];CFG.talk=['A','B'].map(x=>/1/.test(g('/config/talk/'+x)[3]||'')?1:0);CFG.raw=raw;names()}
+const LYs=(p,n)=>Array.from({length:n},(_,i)=>p+(i+1));
+function names(){S.forEach(s=>{const c=SC[s.id];s.v=c.v;s.mu=!c.on;s.nm=CFG.al[s.id]||c.name;s.c=COL[c.col.slice(0,2)]||COL.OF});DN={main:'메인'};for(let i=1;i<17;i++){const b=by['b'+i];if(b.nm&&!/^mixbus/i.test(b.nm)&&!CFG.fx.some(f=>f.src==b.id))DN[b.id]=b.nm}}
+/* a scene that isn't one is refused before anything changes */
+const isScene=t=>/^\/ch\/01\/mix\s/m.test(t)&&/^\/bus\/01\/mix\s/m.test(t);
+const KEY='m32r-assistant';
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({raw:CFG.raw,file:CFG.file,al:CFG.al,lock:CFG.lock}))}catch{}};
+const by=Object.fromEntries(S.map(s=>[s.id,s]));
+const pos=v=>v<=-90?0:v>=-10?50+(v+10)*2.5:v>=-30?25+(v+30)*1.25:Math.max(3,25+(v+30)*.7);
+const fmt=v=>v<=-90?'-∞':(v>0?'+':'')+v.toFixed(1);
+const sends=()=>{const o={main:{}};S.forEach(s=>{o.main[s.id]=s.v;const q=SC[s.id].s;if(q)for(const b in q)(o[b]??={})[s.id]=q[b][0]});return o};
+const fresh=()=>({L:'i1',R:'rb1',sof:0,sid:'c1',page:'HOME',f:sends(),m:Object.fromEntries(S.map(s=>[s.id,s.mu])),solo:{},tog:{},kn:{},ver:4});
+const J=(w,a,b)=>{const c=w.charCodeAt(w.length-1);return w+(c>=0xac00&&c<=0xd7a3?((c-0xac00)%28?a:b):/[136780LMNR]$/i.test(w)?a:b)};
+const dcaOff=(z,id)=>(SC[id]?.grp||[]).map(n=>'d'+n).find(d=>z.m[d]);
+let DN={main:'메인'};
+/* what stops a channel from reaching a destination: [control id, reason, kind] */
+function blocks(z,id,d){const o=[],c=SC[id],sd=d=='main'?null:(c.s||{})[d],post=d=='main'||!sd||sd[2],lv=x=>(z.f.main[x]??INF)<=-60;
+ if(z.m[id])o.push([id,'채널이 MUTE되어 있습니다','mute']);
+ (c.grp||[]).forEach(n=>{const x='d'+n;if(z.m[x])o.push([x,J(by[x].no,'이','가')+' MUTE되어 있습니다'+(post?'':'. 믹서 옵션에 따라 이 버스 소리도 꺼질 수 있습니다'),'mute']);else if(post&&lv(x))o.push([x,'묶음 페이더가 맨 아래에 있습니다','fader'])});
+ if(post&&lv(id))o.push([id,'페이더가 맨 아래에 있습니다','fader']);
+ if(d=='main'){if(!(z.tog[id+'|MS']??(c.lr?1:0)))o.push([id,'MAIN STEREO가 꺼져 있습니다','eng']);if(z.m.lr)o.push(['lr','MAIN이 MUTE되어 있습니다','mute']);else if(lv('lr'))o.push(['lr','MAIN 페이더가 맨 아래에 있습니다','fader'])}
+ else{if(!sd||!sd[1]||((z.f[d]||{})[id]??INF)<=-60)o.push([d,by[id].no+'에서 이 버스로 보내는 양이 꺼져 있습니다','send',id]);if(z.m[d])o.push([d,by[d].no+' 출력이 MUTE되어 있습니다','mute']);else if(lv(d))o.push([d,by[d].no+' 페이더가 맨 아래에 있습니다','fader'])}
+ return o}
+const affects=(id,mute)=>{const o=new Set,ch=i=>{const c=SC[i];if(c.lr)o.add('main');for(const b in c.s||{}){const[v,on,post]=c.s[b];if(DN[b]&&on&&v>-60&&(post||mute))o.add(b)}};
+ if(id[0]=='d')S.filter(s=>(SC[s.id].grp||[]).includes(+id[1])).forEach(s=>/^[caf]/.test(s.id)?ch(s.id):DN[s.id]&&o.add(s.id));else if(/^[caf]/.test(id))ch(id);else if(id[0]=='b'){if(DN[id])o.add(id);else return[by[id].nm||by[id].no]}else return[by[id].nm||by[id].no];
+ const L=Object.keys(DN).filter(k=>o.has(k)).map(k=>DN[k]);return L.length>6?[...L.slice(0,5),'외 '+(L.length-5)+'곳']:L};
+const eff=(id,mute)=>{const a=affects(id,mute);return a.length?' 바뀌는 곳: '+a.join(', ')+'.':''};
+const bk=b=>b,isB=x=>/^b\d/.test(x),isI=x=>/^[caf]\d/.test(x);
+const loc=(z,id)=>z.sof&&isB(z.sid)&&isI(id)?[bk(z.sid),id]:z.sof&&isI(z.sid)&&isB(id)?[bk(id),z.sid]:['main',id];
+const val=(z,id)=>{const[k,i]=loc(z,id);return(z.f[k]||{})[i]??INF},put_=(z,id,v)=>{const[k,i]=loc(z,id);(z.f[k]??={})[i]=v};
+const nameOf=id=>id=='lr'?'MAIN LR':by[id]?by[id].no:'';
+const msOn=z=>z.tog[z.sid+'|MS']??(SC[z.sid]?.lr?1:0);
+const EQB=['LOW','LO MID','HI MID','HIGH'],hz=v=>v>=1000?+(v/1000).toFixed(1)+'kHz':Math.round(v)+'Hz';
+/* knob: range, log?, stored value, label */
+const KR={'CONFIG / PREAMP|GAIN':[-12,60,0,c=>c.gain,v=>fmt(v)+' dB'],'CONFIG / PREAMP|FREQUENCY':[20,400,1,c=>c.lf,hz],'GATE|THRESHOLD':[-80,0,0,c=>c.gt,v=>fmt(v)+' dB'],'DYNAMICS|THRESHOLD':[-60,0,0,c=>c.ct,v=>fmt(v)+' dB'],'EQUALISER|GAIN':[-15,15,0,(c,b)=>c.b&&c.b[b][1],v=>fmt(v)+' dB'],'EQUALISER|FREQUENCY':[20,20000,1,(c,b)=>c.b&&c.b[b][0],hz],'EQUALISER|WIDTH':[10,.3,1,(c,b)=>c.b&&c.b[b][2],v=>'Q '+v.toFixed(1)],'MAIN BUS|PAN / BAL':[-100,100,0,c=>c.pan,v=>Math.abs(v)<1?'가운데':(v<0?'왼쪽 ':'오른쪽 ')+Math.abs(Math.round(v))]};
+const kdef=(z,h)=>{const k=KR[h.s+'|'+h.t],c=SC[z.sid];if(!k||!c)return;const v=k[3](c,EQB.indexOf(band(z)));if(v===undefined)return;return 100*(k[2]?Math.log(v/k[0])/Math.log(k[1]/k[0]):(v-k[0])/(k[1]-k[0]))};
+const ktxt=(z,h)=>{const k=KR[h.s+'|'+h.t],p=knv(z,h);if(!k||kdef(z,h)===undefined)return'노브 위치 '+Math.round(p)+'%';return k[4](k[2]?k[0]*Math.pow(k[1]/k[0],p/100):k[0]+(k[1]-k[0])*p/100)};
+const T0={HShv:'HSHV',LShv:'LSHV',PEQ:'PEQ',VEQ:'VEQ',LCut:'LCUT',HCut:'HCUT'},ETY=['PEQ','VEQ','HSHV','HCUT','LCUT','LSHV'];
+const ety=(z,b)=>z.tog[z.sid+'|'+b+'|MODE']||T0[SC[z.sid].et[EQB.indexOf(b)]]||'PEQ';
+/* real value of a control; b = EQ band */
+const kv=(z,sec,t,b)=>{const k=KR[sec+'|'+t],c=SC[z.sid];if(!k||!c)return;const p=z.kn[(CHK.includes(sec)?z.sid+'|':'')+(b?b+'|':'')+sec+'|'+t];if(p===undefined)return k[3](c,EQB.indexOf(b));return k[2]?k[0]*Math.pow(k[1]/k[0],p/100):k[0]+(k[1]-k[0])*p/100};
+const on=(z,sec,t)=>!!(z.tog[(CHK.includes(sec)?z.sid+'|':'')+sec+'|'+t]??(TD[t]&&SC[z.sid]&&TD[t](SC[z.sid])?1:0));
+const gk=(z,t)=>z.kn[t]??50;
+/* EQ response: standard biquad magnitude in dB */
+const mag=(ty,f0,g,Q,f)=>{const w0=2*Math.PI*f0/48000,w=2*Math.PI*f/48000,A=Math.pow(10,g/40),c=Math.cos(w0),al=Math.sin(w0)/(2*Q),q=2*Math.sqrt(A)*Math.sin(w0)/2*Math.SQRT2;let a,b;
+ if(ty=='LSHV'){b=[A*((A+1)-(A-1)*c+q),2*A*((A-1)-(A+1)*c),A*((A+1)-(A-1)*c-q)];a=[(A+1)+(A-1)*c+q,-2*((A-1)+(A+1)*c),(A+1)+(A-1)*c-q]}
+ else if(ty=='HSHV'){b=[A*((A+1)+(A-1)*c+q),-2*A*((A-1)+(A+1)*c),A*((A+1)+(A-1)*c-q)];a=[(A+1)-(A-1)*c+q,2*((A-1)-(A+1)*c),(A+1)-(A-1)*c-q]}
+ else if(ty=='LCUT'||ty=='HCUT'){const s=Math.sin(w0)/1.414,h=ty=='LCUT'?1+c:1-c;b=[h/2,ty=='LCUT'?-h:h,h/2];a=[1+s,-2*c,1-s]}
+ else{b=[1+al*A,-2*c,1-al*A];a=[1+al/A,-2*c,1-al/A]}
+ const m=x=>{const R=x[0]+x[1]*Math.cos(w)+x[2]*Math.cos(2*w),I=x[1]*Math.sin(w)+x[2]*Math.sin(2*w);return R*R+I*I};return 10*Math.log10(m(b)/m(a))};
+const TEST=-6,GRd=z=>{const c=SC[z.sid];if(!c||c.comp===undefined||!on(z,'DYNAMICS','COMP'))return 0;const t=kv(z,'DYNAMICS','THRESHOLD');return Math.max(0,(TEST-t)*(1-1/c.cr))};
+
+/* draws the console's display for the current page */
+function screen(z){const o=[],c=SC[z.sid],p=z.page,X=(x,y,t,s=15,f='#e8f4ff',a='start')=>o.push(`<text x="${x}" y="${y}" font-size="${s}" fill="${f}" text-anchor="${a}" font-weight="600">${esc(t)}</text>`),R=(x,y,w,h,f,q='')=>o.push(`<rect x="${x}" y="${y}" width="${Math.max(0,w)}" height="${Math.max(0,h)}" fill="${f}" ${q}/>`),G='#8fb3cc',B='#7cc6ff',Y='#fff04a';
+ const PT={'CONFIG / PREAMP':'GAIN',DYNAMICS:'COMP',EQUALISER:'EQ','MAIN BUS':'메인 출력'},st=(b,x)=>{R(x,31,54,20,b?'#7dff63':'#33485a','rx="4"');X(x+27,46,b?'켜짐':'꺼짐',12,b?'#0b2a08':'#cfe0ee','middle')};
+ R(0,0,342,222,'#0d2234');R(0,0,342,26,'#1d4260');X(8,18,PT[p]||p,14);X(304,18,nameOf(z.sid)+(by[z.sid]&&z.sid!='lr'?' '+by[z.sid].nm:''),13,Y,'end');
+ const no=t=>{X(171,110,t,15,G,'middle');X(171,134,'마이크 채널의 SEL을 먼저 누르세요',13,G,'middle')};
+ if(p=='EQUALISER'){if(!c||!c.b)no('이 칸에는 EQ가 없습니다');else{const e=on(z,p,'EQ'),b=band(z);st(e,280);X(8,46,b+' · '+ety(z,b)+' · '+hz(kv(z,p,'FREQUENCY',b))+' · '+fmt(kv(z,p,'GAIN',b))+'dB',13);
+   const x=f=>10+322*Math.log(f/20)/Math.log(1000),y=d=>136-d*4.6;[-15,-10,-5,0,5,10,15].forEach(d=>o.push(`<path d="M10 ${y(d)}H332" stroke="${d?'#1e3d55':'#5b7f98'}"/>`));[100,1000,10000].forEach(f=>{o.push(`<path d="M${x(f)} 62V210" stroke="#1e3d55"/>`);X(x(f),219,hz(f),10,G,'middle')});
+   const B4=EQB.map(k=>[ety(z,k),kv(z,p,'FREQUENCY',k),kv(z,p,'GAIN',k),kv(z,p,'WIDTH',k)]);let d='';for(let i=0;i<=110;i++){const f=20*Math.pow(1000,i/110),g=Math.max(-16,Math.min(16,B4.reduce((a,q)=>a+mag(...q,f),0)));d+=(i?'L':'M')+x(f).toFixed(1)+' '+y(g).toFixed(1)}
+   o.push(`<path d="${d}L332 ${y(0)}H10Z" fill="${e?'#7cc6ff44':'#ffffff11'}"/><path d="${d}" fill="none" stroke="${e?B:'#6c7d8a'}" stroke-width="3"/>`);B4.forEach((q,i)=>{const s=EQB[i]==b;o.push(`<circle cx="${x(q[1])}" cy="${y(/CUT/.test(q[0])?0:q[2])}" r="${s?8:5}" fill="${s?Y:'#cfe0ee'}"/>`)})}}
+ else if(p=='DYNAMICS'||p=='GATE'){const g=p=='GATE';if(!c||(g?c.gate:c.comp)===undefined)no('이 칸에는 '+(g?'GATE':'COMP')+'가 없습니다');else{const e=on(z,p,g?'GATE':'COMP'),t=kv(z,p,'THRESHOLD'),x=v=>14+(v+80)*2,y=v=>210-(v+80)*1.8;st(e,280);X(8,46,'기준 '+fmt(t)+'dB'+(g?'':' · 비율 '+(c.cr>=100?'∞':c.cr)+':1'),13);
+   for(let v=-80;v<=0;v+=20)o.push(`<path d="M${x(v)} ${y(0)}V210M14 ${y(v)}H${x(0)}" stroke="#1e3d55"/>`);const f=v=>!e?v:g?(v<t?Math.max(-80,t-(t-v)*2):v):(v>t?t+(v-t)/c.cr:v);let d='';for(let v=-80;v<=0;v+=2)d+=(v>-80?'L':'M')+x(v)+' '+y(f(v)).toFixed(1);o.push(`<path d="M14 210L${x(0)} ${y(0)}" stroke="#4a6678" stroke-dasharray="4"/><path d="M${x(t)} ${y(0)}V210" stroke="${Y}" stroke-dasharray="5 3"/><path d="${d}" fill="none" stroke="${e?B:'#6c7d8a'}" stroke-width="4"/>`);
+   (g?['노란 선보다','작은 소리를','더 줄입니다']:['노란 선보다','큰 소리를','눌러 줍니다']).forEach((q,i)=>X(192,92+i*20,q,14));if(!g){X(192,172,'큰 소리(-6dB)',12,G);X(192,192,'→ '+GRd(z).toFixed(1)+'dB 줄임',14,Y)}}}
+ else if(p=='CONFIG / PREAMP'){if(!c||c.gain===undefined)no('이 칸에는 마이크 GAIN이 없습니다');else{const g=kv(z,p,'GAIN');X(10,62,'GAIN',15,G);X(332,62,fmt(g)+' dB',22,Y,'end');R(10,72,322,14,'#1e3d55','rx="4"');R(10,72,322*(g+12)/72,14,B,'rx="4"');[['LOW CUT',on(z,p,'LOW CUT'),hz(kv(z,p,'FREQUENCY'))+' 아래를 자름'],['48 V',on(z,p,'48 V'),'콘덴서 마이크 전원'],['Ø',on(z,p,'Ø'),'위상 뒤집기']].forEach((q,i)=>{const y=118+i*34;X(10,y,q[0],15);X(86,y,q[1]?'켜짐':'꺼짐',15,q[1]?'#7dff63':G);X(332,y,q[2],13,G,'end')})}}
+ else if(p=='MONITOR'){const D0=on(z,p,'DIM');[['모니터 스피커',gk(z,p+'|MONITOR LEVEL')],['헤드폰',gk(z,p+'|PHONES LEVEL')]].forEach((q,i)=>{const y=64+i*52,v=q[1]*(D0?.35:1);X(10,y,q[0],15);X(332,y,Math.round(q[1])+'%'+(D0?' (DIM)':''),15,Y,'end');R(10,y+10,322,14,'#1e3d55','rx="4"');R(10,y+10,322*v/100,14,D0?'#ff9a5a':B,'rx="4"')});const so=Object.keys(z.solo).filter(k=>z.solo[k]);X(10,176,'듣는 소리: '+(so.length?'SOLO '+so.map(nameOf).join(', '):'메인 믹스'),14);X(10,200,D0?'DIM이 켜져 20dB 작게 들립니다':'DIM을 누르면 20dB 작아집니다',13,G)}
+ else if(p=='TALKBACK'){[['TALK A',on(z,p,'TALK A')],['TALK B',on(z,p,'TALK B')]].forEach((q,i)=>{R(10+i*164,44,156,44,q[1]?'#ff8a3a':'#33485a','rx="6"');X(88+i*164,72,q[0]+(q[1]?' 켜짐':''),16,'#fff','middle')});X(10,118,'마이크 크기 '+Math.round(gk(z,p+'|TALK LEVEL'))+'%',15);CFG.talk.forEach((v,i)=>X(10,150+i*26,'TALK '+'AB'[i]+' 보낼 곳: '+(v?'지정됨':'지정되지 않음'),15,Y))}
+ else if(p=='MAIN BUS'){if(!c||c.lr===undefined&&c.pan===undefined)no('이 칸에는 쓰지 않습니다');else{const a=kv(z,p,'PAN / BAL')||0;X(10,62,'MAIN STEREO',15);X(332,62,msOn(z)?'켜짐':'꺼짐',18,msOn(z)?'#7dff63':G,'end');X(10,94,'MONO CENTRE',15);X(332,94,on(z,p,'MONO CENTRE')?'켜짐':'꺼짐',18,on(z,p,'MONO CENTRE')?'#7dff63':G,'end');X(171,136,Math.abs(a)<1?'가운데':(a<0?'왼쪽 ':'오른쪽 ')+Math.abs(Math.round(a)),17,Y,'middle');o.push(`<path d="M20 162H322M171 152V172" stroke="#5b7f98" stroke-width="3"/><circle cx="${171+a*1.51}" cy="162" r="10" fill="${Y}"/>`);X(20,196,'L',15);X(322,196,'R',15,'#e8f4ff','end')}}
+ else if(p=='ASSIGN'){[0,1,2,3,4,5,6,7].forEach(i=>{const q=asT(i),x=8+(i%2)*166,y=36+(i>>1)*46,l=asOn(z,i);R(x,y,160,40,l?'#ff8a3a':'#23405a','rx="6"');X(x+10,y+26,i+1,17,'#fff');X(x+30,y+18,q[0],13,'#fff');X(x+30,y+33,q[1],11,l?'#fff':G)})}
+ else if(p=='BUS SEND'){const q=c&&c.s;if(!q)no('이 칸에는 버스 센드가 없습니다');else S.filter(e=>e.id[0]=='b').forEach((e,i)=>{const v=(z.f[e.id]||{})[z.sid]??INF,x=6+i*20.7,h=v<=-60?0:pos(v)*1.3;R(x,48,17,130,'#1e3d55');R(x,178-h,17,h,e.nm&&!/^mixbus/i.test(e.nm)?e.c:'#5b7f98');X(x+8.5,192,v<=-60?'-∞':v.toFixed(0),10,'#fff','middle');X(x+8.5,208,e.id.slice(1),11,G,'middle')})}
+ else if(p=='METERS'){X(8,44,'페이더 높이 (소리 크기가 아닙니다)',12,G);[...LY[z.L],...RY[z.R],'lr'].forEach((k,i)=>{const v=by[k]?val(z,k):INF,h=v<=-90?0:pos(v)*1.4,x=8+i*19.2;R(x,54,14,140,'#1e3d55');R(x,194-h,14,h,by[k]?(z.m[k]||dcaOff(z,k)?'#6c7d8a':by[k].c):G)});X(8,212,'회색은 MUTE된 칸입니다',12,G)}
+ else if(p=='EFFECTS')CFG.fx.forEach((q,i)=>{const y=62+i*42,b=q.src;X(10,y,'FX'+(i+1),16,'#f571f3');X(60,y,q.n,16);X(332,y,z['tap'+i]?fxt(q,z['tap'+i]):q.d,15,Y,'end');if(b)X(60,y+17,by[b].no+(by[b].nm?' '+by[b].nm:'')+(z.m[b]?' MUTE':' 켜짐'),12,z.m[b]?'#ff8a7a':G)});
+ else if(p=='ROUTING'){if(!CFG.out.length)X(171,120,'설정 파일을 넣으면 나옵니다',15,G,'middle');else CFG.out.forEach((q,i)=>{const id=S.find(e=>e.no==q)?.id;X(10,48+i*22,'XLR 출력 '+(i+1),13,Y);X(110,48+i*22,q+(id&&by[id].nm?' · '+by[id].nm:''),14)})}
+ else if(p=='MUTE GRP')[1,2,3,4,5,6].forEach((n,i)=>{R(10+(i%3)*110,50+(i>2)*62,102,52,'#23405a','rx="6"');X(61+(i%3)*110,82+(i>2)*62,n+' 비어 있음',14,'#fff','middle')});
+ else if(p=='HOME'){const L=[];if(c){if(c.gain!==undefined)L.push(['GAIN',fmt(kv(z,'CONFIG / PREAMP','GAIN'))+' dB']);if(c.lc!==undefined)L.push(['LOW CUT',on(z,'CONFIG / PREAMP','LOW CUT')?hz(kv(z,'CONFIG / PREAMP','FREQUENCY')):'꺼짐']);if(c.gate!==undefined)L.push(['GATE',on(z,'GATE','GATE')?fmt(kv(z,'GATE','THRESHOLD'))+' dB':'꺼짐']);if(c.comp!==undefined)L.push(['COMP',on(z,'DYNAMICS','COMP')?fmt(kv(z,'DYNAMICS','THRESHOLD'))+' dB':'꺼짐']);if(c.eq!==undefined)L.push(['EQ',on(z,'EQUALISER','EQ')?'켜짐':'꺼짐'])}L.push(['페이더',fmt(z.f.main[z.sid]??INF)+' dB'],['MUTE',z.m[z.sid]?'소리 꺼짐':dcaOff(z,z.sid)?by[dcaOff(z,z.sid)].no+'로 꺼짐':'풀림']);
+   L.forEach((q,i)=>{const x=8+(i%2)*166,y=34+(i>>1)*46;R(x,y,160,40,'#17364f','rx="6"');X(x+10,y+17,q[0],12,G);X(x+10,y+34,q[1],15,'#fff')})}
+ else{const t=D[p]||'';let l='',y=70;t.split(' ').forEach(w=>{if((l+w).length>23){X(12,y,l,15);y+=24;l=''}l+=w+' '});X(12,y,l,15)}
+ $('scr').innerHTML=o.join('');$('zs').innerHTML='<svg viewBox="0 0 342 222">'+o.join('')+'</svg>';
+ const g=c&&c.gain!==undefined?Math.max(0,Math.min(1,.55+(kv(z,'CONFIG / PREAMP','GAIN')-c.gain)/50)):0,lv=(e,y,h,f,up)=>{e.style.top=gy(up?y+h*(1-f):y)+'%';e.style.height=h*f/18.9+'%'};lv($('lp'),315,100,g,1);lv($('lg'),540,96,Math.min(1,GRd(z)/20),0);
+ const ey={HCUT:363,HSHV:379,VEQ:416,PEQ:433,LSHV:470,LCUT:485};$('le').hidden=!(c&&c.b);if(c&&c.b)$('le').style.top=gy(ey[ety(z,band(z))]-5)+'%'}
+const asT=i=>{const a=CFG.asg[i]||{k:'none'};return a.k=='mute'?[(by[a.id].nm||by[a.id].no),by[a.id].no+(Z.m[a.id]?' MUTE 중':' 켜짐')]:a.k=='fx'?['FX'+(a.n+1)+' '+CFG.fx[a.n].n,CFG.fx[a.n].ms?fxt(CFG.fx[a.n],Z['tap'+a.n]||CFG.fx[a.n].ms)+' · 박자 치기':'이펙트 값에 연결']:a.k=='none'?['비어 있음','지정된 기능 없음']:['지정된 기능','코드 '+a.c]};
+const asOn=(z,i)=>CFG.asg[i]?.k=='mute'&&z.m[CFG.asg[i].id];
+const TD={'48 V':c=>c.p48,'Ø':c=>c.ph,'LOW CUT':c=>c.lc,'GATE':c=>c.gate,'COMP':c=>c.comp,'EQ':c=>c.eq,'MONO CENTRE':c=>c.mono};
+const tg=(z,h)=>z.tog[hk(z,h)]??(TD[h.t]&&SC[z.sid]&&TD[h.t](SC[z.sid])?1:0);
+const seq=(p,n,o=1)=>Array.from({length:n},(_,i)=>p+(i+o));
+const LY={i1:seq('c',8),i2:seq('c',8,9),i3:seq('c',8,17),i4:seq('c',8,25),ax:seq('a',8),fx:['f1L','f1R','f2L','f2R','f3L','f3R','f4L','f4R'],lb1:seq('b',8),lb2:seq('b',8,9)};
+const RY={dca:seq('d',8),rb1:seq('b',8),rb2:seq('b',8,9),mx:[...seq('m',6),'mc','']};
+const LN={i1:'INPUTS 1-8',i2:'INPUTS 9-16',i3:'INPUTS 17-24',i4:'INPUTS 25-32',ax:'AUX IN / USB',fx:'FX RET',lb1:'BUS 1-8',lb2:'BUS 9-16'},RN={dca:'GROUP DCA 1-8',rb1:'BUS 1-8',rb2:'BUS 9-16',mx:'MATRIX MAIN C'};
+const lay=id=>/^[caf]/.test(id)?['L',Object.keys(LY).find(k=>LY[k].includes(id))]:id=='lr'?['M','']:['R',Object.keys(RY).find(k=>RY[k].includes(id))];
+const slot=id=>{const[x,k]=lay(id);return $('h'+(x=='M'?16:(x=='L'?0:8)+(x=='L'?LY:RY)[k].indexOf(id)))};
+const gx=x=>(x-180)/14.6,gy=y=>(y-15)/18.9,at=(x,y)=>`left:${gx(x)}%;top:${gy(y)}%`;
+const XS=Array.from({length:17},(_,i)=>i<8?303+72*i:i<16?912+72*(i-8):1524),XN=XS,XM=XS,XT=XS,XB=XS;
+const DB=[[10,1366],[5,1410],[0,1453],[-5,1499],[-10,1546],[-20,1591],[-30,1639],[-40,1663],[-50,1688],[-70,1711],[-99,1736]];
+const fy=v=>{for(let i=1;i<DB.length;i++)if(v>=DB[i][0]){const[a,p]=DB[i-1],[b,q]=DB[i];return p+(a-v)/(a-b)*(q-p)}return 1736},fp=(i,v)=>{const y=fy(v);return[XT[i]+(XB[i]-XT[i])*(y-1366)/370,y]};
+const BP={'L-i1':[1317,531],'L-i2':[1384,529],'L-i3':[1317,589],'L-i4':[1383,588],'L-ax':[1317,648],'L-fx':[1382,647],'L-lb1':[1316,706],'L-lb2':[1380,705],'R-dca':[1518,527],'R-rb1':[1517,586],'R-rb2':[1515,645],'R-mx':[1515,703]},SOF=[1448,675],MS=[1171,672];
+const HITS=[];let sec='';
+const CHK=['CONFIG / PREAMP','GATE','DYNAMICS','EQUALISER','MAIN BUS'],hk=(z,h)=>(CHK.includes(h.s)?z.sid+'|':'')+(h.s=='EQUALISER'&&h.kn?band(z)+'|':'')+h.s+'|'+h.t;
+const BANDS=['LOW','LO MID','HI MID','HIGH'],band=z=>z.tog[z.sid+'|band']||'LOW',PG=['HOME','METERS','ROUTING','LIBRARY','EFFECTS','SETUP','MONITOR','SCENES','MUTE GRP','UTILITY'];
+const knv=(z,h)=>z.kn[hk(z,h)]??kdef(z,h)??50;
+const lit=(z,h)=>h.s=='ASSIGN'&&h.t!='VIEW'?asOn(z,h.t-1):h.t=='MODE'?false:h.s=='화면'?z.page==h.t:h.t=='VIEW'?z.page==h.s:BANDS.includes(h.t)?band(z)==h.t:!!tg(z,h);
+const hit=(x,y,w,h,t,k)=>{if(sec=='FADER LAYER'&&t!='REM'||t=='MAIN|STEREO'||t=='SEL')return;HITS.push({x,y,w,h,t:t.replace('|',' '),s:sec,...k})};
+const draw=()=>{const L='#c9c9ec',o=[],top=[];
+ const tx=(x,y,t,z=13,c='#efeff2',a='middle')=>t.split('|').forEach((l,i,q)=>(c=='#33344f'?top:o).push(`<text x="${x}" y="${y+z*.36+(i-(q.length-1)/2)*z*1.12}" text-anchor="${a}" font-size="${z}" font-weight="700" fill="${c}">${l}</text>`));
+ const bx=(x,y,w,h,t)=>{sec=t||'BUS SEND';o.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="none" stroke="#b9b9bd" stroke-width="2"/>`);if(t)tx(x+w-9,y+13,t,14,'#efeff2','end')};
+ const bt=(x,y,t,c=L)=>{hit(x,y,42,36,t,{r:9});o.push(`<rect x="${x-24}" y="${y-21}" width="48" height="42" rx="12" fill="#0e0e10"/><rect x="${x-20}" y="${y-17}" width="40" height="34" rx="9" fill="${c}"/>`);tx(x,y,t,t.length>5&&!t.includes('|')?9:t.length>7?9:11,'#33344f')};
+ const rd=(x,y,t,c=L)=>{hit(x,y,40,40,t,{r:20});o.push(`<circle cx="${x}" cy="${y}" r="23" fill="#0e0e10"/><circle cx="${x}" cy="${y}" r="19" fill="${c}"/>`);tx(x,y,t,t.length>1?11:15,'#33344f')};
+ const kn=(x,y,t,q=38,c='#e8e8ee')=>{hit(x,y,q*2,q*2,t||'화면 노브',{kn:1,r:q});o.push(`<circle cx="${x}" cy="${y}" r="${q}" fill="#131315"/><circle cx="${x}" cy="${y}" r="${q*.6}" fill="#3a3a3f"/><circle cx="${x}" cy="${y}" r="${q*.44}" fill="#1f1f22" stroke="${c}" stroke-width="4"/>`);if(t)tx(x,y+q+13,t,12)};
+ const mt=(x,y,h)=>o.push(`<rect x="${x-9}" y="${y}" width="18" height="${h}" rx="3" fill="#0c0c0d"/>`);
+ o.push('<rect x="184" y="18" width="1452" height="1884" rx="26" fill="#1c1c1e"/><rect x="236" y="26" width="1348" height="1868" rx="8" fill="#3a3a3d"/><path d="M236 770H1584V835H236Z" fill="#2d2d30"/>');
+ bx(258,153,290,130,'TALKBACK');bt(299,237,'TALK A');bt(370,237,'TALK B');kn(480,200,'TALK|LEVEL',30);
+ bx(556,150,280,130,'MONITOR');kn(596,200,'MONITOR|LEVEL',30);bt(669,231,'DIM');kn(738,200,'PHONES|LEVEL',30);rd(806,246,'VIEW');
+ bx(845,145,80,234,'REC');o.push('<rect x="862" y="212" width="46" height="26" rx="3" fill="#0c0c0d" stroke="#e8e8ee" stroke-width="3"/>');tx(885,192,'USB',12);tx(885,296,'ACCESS',11);rd(885,347,'VIEW');
+ bx(845,388,80,82);tx(885,401,'BUS SEND',12);rd(885,440,'VIEW');
+ bx(262,290,290,212,'CONFIG / PREAMP');kn(338,365,'GAIN');mt(413,315,100);kn(490,365,'FREQUENCY');bt(306,460,'48 V');bt(378,460,'Ø');bt(455,459,'LOW|CUT');rd(526,470,'VIEW');
+ bx(270,512,154,232,'GATE');kn(345,584,'THRESHOLD');bt(313,680,'GATE');rd(397,716,'VIEW');bx(428,512,130,232,'DYNAMICS');mt(436,540,96);kn(498,584,'THRESHOLD',34);bt(464,680,'COMP');rd(532,716,'VIEW');
+ bx(562,290,280,454,'EQUALISER');mt(603,352,140);['HCUT','HSHV','VEQ','PEQ','LSHV','LCUT'].forEach((t,i)=>tx(619,[363,379,416,433,470,485][i],t,10,'#efeff2','start'));bt(607,583,'MODE');kn(713,362,'WIDTH');kn(713,473,'FREQUENCY');kn(713,584,'GAIN');[['HIGH',383],['HI MID',453],['LO MID',522],['LOW',590]].forEach(([t,y])=>bt(810,y,t));bt(721,678,'EQ');rd(816,713,'VIEW');
+ o.push('<rect x="940" y="108" width="618" height="360" rx="24" fill="#111113"/><rect x="1032" y="150" width="342" height="222" rx="4" fill="#142638" stroke="#4c5f73" stroke-width="2"/><rect x="1386" y="150" width="82" height="222" rx="4" fill="#1b1b1e"/>');
+ [1415,1440,1456].forEach(x=>{for(let y=165;y<340;y+=11)o.push(`<rect x="${x-5}" y="${y}" width="9" height="6" fill="#3b3b40"/>`)});
+ sec='화면';const sb=(x,y,t)=>{hit(x,y,58,26,t,{r:8});o.push(`<rect x="${x-29}" y="${y-13}" width="58" height="26" rx="8" fill="#26262a" stroke="#5a5a62"/>`);tx(x,y,t,10,'#c9c9ff')};
+ ['HOME','METERS','ROUTING','LIBRARY','EFFECTS'].forEach((t,i)=>sb(987,180+i*41,t));['SETUP','MONITOR','SCENES','MUTE GRP','UTILITY'].forEach((t,i)=>sb(1513,173+i*40.5,t));
+ [1014,1092,1171,1250,1330,1409].forEach(x=>kn(x,416,'',27));o.push('<rect x="1450" y="378" width="88" height="56" rx="18" fill="#2a2a2e" stroke="#5a5a62"/>');[[1494,391,'▲'],[1494,422,'▼'],[1463,406,'◀'],[1525,406,'▶']].forEach(([x,y,t])=>{tx(x,y,t,13,'#c9c9ff');hit(x,y,26,16,'화살표 '+t,{ar:1,r:4})});
+ bx(853,488,184,256,'ASSIGN');[1,2,3,4,5,6,7,8].forEach(n=>rd(n%2?880:945,527+((n-1)>>1)*62,''+n));rd(1010,713,'VIEW');
+ bx(1045,486,228,254,'MAIN BUS');kn(1092,574,'M/C LEVEL');kn(1207,572,'PAN / BAL');bt(1092,673,'MONO|CENTRE');bt(...MS,'MAIN|STEREO');rd(1244,708,'VIEW');
+ bx(1283,482,268,254,'FADER LAYER');const NB={'L-i1':'INPUTS|1-8','L-i2':'INPUTS|9-16','L-i3':'INPUTS|17-24','L-i4':'INPUTS|25-32','L-ax':'AUX IN|USB','L-fx':'FX|RET','L-lb1':'BUS|1-8','L-lb2':'BUS|9-16','R-dca':'GROUP|DCA 1-8','R-rb1':'BUS|1-8','R-rb2':'BUS|9-16','R-mx':'MATRIX|MAIN C'};
+ for(const k in NB)bt(...BP[k],NB[k]);o.push('<rect x="1415" y="532" width="67" height="80" rx="8" fill="none" stroke="#b9b9bd" stroke-width="2"/>');bt(1449,557,'REM');tx(1449,594,'DAW|REMOTE',10);bt(...SOF,'FADER|FLIP');tx(1448,711,'SENDS|ON FADER',11);
+ [[258,580],[868,580],[1482,86]].forEach(([x,w],g)=>{o.push(`<rect x="${x}" y="1100" width="${w}" height="88" rx="8" fill="#0c0c0d" stroke="#1a1a1c" stroke-width="3"/>`)});
+ sec='채널';XS.forEach((x,i)=>{const M=i==16;hit(x,1058,42,30,'SOLO',{i,r:20});o.push(`<path d="M${x-35} 1085V872Q${x-35} 862 ${x-25} 862H${x+25}Q${x+35} 862 ${x+35} 872V1085M${x-35} 1200V1856Q${x-35} 1866 ${x-25} 1866H${x+25}Q${x+35} 1866 ${x+35} 1856V1200" fill="none" stroke="#97979c" stroke-width="1.500"/>`);
+  const sy=i<8?897:M?887:891,my=i<8?1232:1226;rd(x,sy,'SEL');
+  if(M){bt(x,990,'CLR|SOLO');tx(x,1296,'MAIN',15)}else{mt(x-14,935,90);['COMP','CLIP','-6','-12','-18','-30','-60','GATE'].forEach((t,j)=>tx(x,942+j*11,t,8.500,'#efeff2','start'))}
+  o.push(`<ellipse cx="${x}" cy="1058" rx="25" ry="19" fill="#0e0e10"/><ellipse cx="${x}" cy="1058" rx="21" ry="15" fill="${L}"/>`);tx(x,1058,'SOLO',10,'#33344f');
+  o.push(`<rect x="${x-28}" y="${my-21}" width="56" height="42" rx="13" fill="#0e0e10"/><rect x="${x-24}" y="${my-17}" width="48" height="34" rx="10" fill="${L}"/>`);tx(x,my,'MUTE',11,'#33344f');
+  DB.forEach(([d,y])=>{o.push(`<path d="M${x-22} ${y}H${x+18}" stroke="#e6e6ea" stroke-width="${d==0||d==-99?4:2}"/>`);tx(x+33,y,d==-99?'∞':''+Math.abs(d),10,'#efeff2','end')});
+  o.push(`<rect x="${x-5}" y="1346" width="10" height="412" rx="5" fill="#050506"/>`)});
+ return`<svg viewBox="180 15 1460 1890" font-family="Arial,'Noto Sans KR',sans-serif">${o.join('')}</svg>`+`<svg style="z-index:3;pointer-events:none" viewBox="180 15 1460 1890" font-family="Arial,sans-serif">${top.join('')}</svg>`};
+$('hw').innerHTML=`<div id="ph">${draw()}${HITS.map((h,i)=>`<div class="hit${h.kn?' k':''}" data-h="${i}" id="${h.t=='SOLO'?'so'+h.i:'x'+i}" role="${h.kn?'slider':'button'}" tabindex="0" aria-label="${h.s} ${h.t}" style="${at(h.x,h.y)};width:${h.w/14.6}%;height:${h.h/18.9}%;border-radius:${h.r>15?'50%':'25%'}">${h.kn?'<i></i>':''}</div>`).join('')}${Object.entries(BP).map(([k,p])=>`<div class="hb" id="hb-${k.slice(2)}" style="${at(...p)}"></div>`).join('')}<div class="hb" id="sof" style="${at(...SOF)}"></div><div class="hb" id="ms" style="${at(...MS)}"></div><svg class="scv" id="scr" viewBox="0 0 342 222" role="button" tabindex="0" aria-label="믹서 화면 크게 보기"></svg><div class="led" id="lp" style="left:${gx(413)}%"></div><div class="led" id="lg" style="left:${gx(436)}%"></div><div class="led" id="le" style="left:${gx(603)}%;height:.55%"></div>${XS.map((x,i)=>`<div class="q" id="h${i}"><div class="sl" style="${at(x,i<8?897:i<16?891:887)}"></div><div class="nm" style="${at(XN[i],i<8?1147:i<16?1140:1137)}"></div><div class="m" style="${at(XM[i],i<8?1232:1226)}"></div><div class="cp"><svg viewBox="0 0 52 96"><rect x="1" y="1" width="50" height="94" rx="8" fill="#17171a" stroke="#d6d6da" stroke-width="3"/><path d="M8 5Q26 34 44 5ZM8 91Q26 62 44 91Z" fill="#4b4b52"/><path d="M8 48H44" stroke="#fff" stroke-width="3"/><circle cx="26" cy="48" r="10" fill="#e6e6ea" stroke="#8d8d96" stroke-width="2"/></svg><b hidden></b></div></div>`).join('')}</div>`;
+let vz={k:1,x:0,y:0},lastT=null;const MAXZ=6;
+/* fit the console, then apply the viewer's own zoom and pan */
+const fitW=()=>Math.min($('hw').clientWidth,$('hw').clientHeight*1460/1890);
+const cam=()=>{const w=$('hw').clientWidth,h=$('hw').clientHeight,W=fitW(),H=W*1890/1460,k=vz.k,cl=(v,a,b)=>b<=a?(a-b)/2:Math.min(0,Math.max(a-b,v));
+ vz.x=cl(vz.x,w,W*k);vz.y=cl(vz.y,h,H*k);$('ph').style.width=W+'px';$('ph').style.transform=`translate(${vz.x}px,${vz.y}px) scale(${k})`;
+ $('z0').hidden=$('zm').hidden=k<=1.01;$('zp').disabled=k>=MAXZ;$('hw').classList.toggle('pan',k>1.01);
+ if(cur&&lastT&&$('cur').style.opacity=='1'){$('cur').style.transition='none';point(lastT)}};
+const zoomAt=(k,cx,cy)=>{k=Math.max(1,Math.min(MAXZ,k));const q=k/vz.k;vz={k,x:cx-(cx-vz.x)*q,y:cy-(cy-vz.y)*q};cam()};
+const zoomBtn=f=>{const h=$('hw').getBoundingClientRect(),t=cur&&lastT&&$('cur').style.opacity=='1'?lastT.getBoundingClientRect():null;const x=t?t.left-h.left+t.width/2:h.width/2,y=t?t.top-h.top+t.height/2:h.height/2;zoomAt(vz.k*f,x,y);if(t)seek(lastT)};
+const seek=t=>{if(vz.k<=1.01)return;const h=$('hw').getBoundingClientRect(),q=t.getBoundingClientRect();vz.x+=h.left+h.width/2-q.left-q.width/2;vz.y+=h.top+h.height/2-q.top-q.height/2;cam()};
+const camRO=new ResizeObserver(()=>cam());
+const box=a=>{if(a.k=='lay'||a.k=='sof')return[1275,475,290,280];if(a.k=='ms')return[1035,475,250,280];
+ const ids=a.id?[a.id]:a.ids||[];if(!ids.length)return null;const n=ids.map(i=>+slot(i).id.slice(1)),x0=Math.min(...n.map(i=>XN[i])),x1=Math.max(...n.map(i=>XN[i]));
+ const p=a.k=='fade'?150:190;return a.k=='sid'?[x0-190,850,x1-x0+380,420]:a.k=='mute'?[x0-p,1090,x1-x0+2*p,210]:[x0-p,1095,x1-x0+2*p,690]};
+const LCD={};
+
+const apply=(z,a)=>{
+ if(a.k=='lay')z[a.x]=a.v;if(a.k=='ms')z.tog[z.sid+'|MS']=1;
+ if(a.k=='sid')z.sid=a.id;
+ if(a.k=='sof')z.sof=a.v;
+ if(a.k=='show'||a.k=='look')a.ids.forEach(i=>{const[x,k]=lay(i);if(x!='M')z[x]=k});
+ if(a.k=='fade')a.ids.forEach(i=>put_(z,i,a.to??Math.min(10,Math.max(-60,val(z,i)+a.d))));
+ if(a.k=='mute')a.ids.forEach(i=>z.m[i]=a.v);
+ return z};
+const paint=z=>{
+ const put=(i,id)=>{const e=$('h'+i),s=by[id],v=s?val(z,id):INF,[x,y]=fp(i,v),q=c=>e.querySelector(c);q('.nm').style.setProperty('--c',s?s.c:'#3f5a60');q('.nm').textContent=s?(id=='lr'?'LR':s.no.replace('Matrix ','Mtx').replace('Main ','').replace(' ','')+'\n'+s.nm.slice(0,9)):id&&id!='mc'?nameOf(id).replace(' ',''):'';q('.cp').style.left=gx(x)+'%';q('.cp').style.top=gy(y)+'%';q('.m').classList.toggle('on',s?!!z.m[id]:false);q('.m').classList.toggle('dm',!!(s&&!z.m[id]&&dcaOff(z,id)));q('.sl').classList.toggle('on',!!id&&id==z.sid);e.dataset.id=id||'';e.dataset.lk=s&&LOCK.test(id)?1:'';const o=$('so'+i);o.dataset.id=id||'';o.classList.toggle('on',!!z.solo[id])};
+ LY[z.L].forEach((id,i)=>put(i,id));RY[z.R].forEach((id,i)=>put(i+8,id));put(16,'lr');$('ms').classList.toggle('on',!!msOn(z));screen(z);routes(z);
+ HITS.forEach((h,i)=>{const e=$('x'+i);if(h.kn)e.firstChild.style.transform=`rotate(${(knv(z,h)-50)*2.7}deg)`;else if(h.t!='SOLO')e.classList.toggle('on',lit(z,h));if(h.s=='ASSIGN'&&h.t!='VIEW'){const a=CFG.asg[h.t-1],m=a?.k=='fx'&&CFG.fx[a.n].ms&&(z['tap'+a.n]||CFG.fx[a.n].ms);e.classList.toggle('blk',!!m);const d=m?Math.round(m)+'ms':'';if(e.style.animationDuration!=d)e.style.animationDuration=d}});
+ for(const k in LN)$('hb-'+k).classList.toggle('on',k==z.L);for(const k in RN)$('hb-'+k).classList.toggle('on',k==z.R);$('sof').classList.toggle('on',!!z.sof);};
+
+const ul=x=>x+(/[2459]$/.test(x)?'를':'을');
+const sel=(v,t,n)=>({k:'sel',v,t,n}),fade=(ids,d,t,n)=>({k:'fade',ids,d,t,n}),mute=(ids,v,t,n)=>({k:'mute',ids,v,t,n}),look=(ids,t,n)=>({k:'look',ids,t,n}),say=(t,n)=>({k:'say',t,n});
+const main0=sel('main','Main LR이 켜져 있는지 확인합니다','현장 소리를 조절하는 화면입니다.');
+function compile(T,locked){
+ const o=[],at={};
+ const go=id=>{const[x,k]=lay(id);if(x=='M'||at[x]==k)return;at[x]=k;const n=(x=='L'?LN:RN)[k],w=`오른쪽 위 화면 아래의 FADER LAYER 칸, ${x=='L'?'왼쪽 두 줄에':'맨 오른쪽 줄에'} 있습니다.`;
+  o.push({k:'lay',x,v:k,t:`${n} 버튼을 누릅니다`,n:w+(k=='rb1'||k=='rb2'?' 왼쪽 줄에도 같은 이름의 버튼이 있으니, 맨 오른쪽 것을 누릅니다.':'')+' 이미 주황색 불이 켜져 있으면 그대로 둡니다.'})};
+ const nth=ids=>{const[x,k]=lay(ids[0]);if(x=='M')return'';const p=ids.map(i=>(x=='L'?LY:RY)[k].indexOf(i)+1).join(', ');return`${x=='L'?'왼쪽':'오른쪽'} 페이더 묶음의 ${p}번째 칸입니다. `};
+ T.forEach(a=>{
+  if(a.k=='sel'&&a.v=='main'){if(a===main0)o.push({k:'sof',v:0,chk:1,t:'FADER FLIP의 불이 꺼져 있는지 확인합니다',n:'FADER LAYER 칸에 있고, 아래에 SENDS ON FADER라고 적혀 있습니다. 불이 켜져 있으면 한 번 눌러 끕니다.'});
+   else o.push({k:'sof',v:0,t:'FADER FLIP을 다시 눌러 끕니다',n:'끄지 않으면 다음 조작이 현장 소리가 아닌 곳에 적용됩니다.'});return}
+  if(a.k=='sel'){const id=a.v,b=by[id];go(id);
+   o.push({k:'sid',id,t:`${b.no}${b.nm?' ('+b.nm+')':''} 칸의 SEL을 누릅니다`,n:nth([id])+'이 칸의 페이더는 움직이지 않습니다.'},
+    {k:'sof',v:1,t:'FADER FLIP을 누릅니다',n:'아래에 SENDS ON FADER라고 적힌 버튼입니다. 불이 켜지면 왼쪽 페이더가 이 버스로 보내는 양으로 바뀝니다. 페이더가 저절로 움직이는 것은 정상입니다.'});return}
+  if(a.k=='save'){o.push(say('현재 설정을 먼저 저장합니다','PC의 M32-Edit 오른쪽 위 Save를 누르고 새 이름으로 저장합니다. 옆의 Load는 누르지 않습니다.'));return}
+  if(!a.ids||!a.ids.length){o.push(a.k=='look'?{...a,k:'say'}:a);return}
+  if(locked){o.push(a);return}
+  const g={};a.ids.forEach(i=>(g[lay(i).join()]??=[]).push(i));const G=Object.values(g);
+  G.forEach(ids=>{go(ids[0]);o.push({...a,ids,t:G.length>1?ids.map(i=>by[i].no).join(', ')+' '+a.t.replace(/^((Ch|Aux|Fx|Bus|DCA|Matrix) \d+[LR]?(, )?)+ ?/,''):a.t,n:nth(ids)+(a.n||'')})})});
+ if(!locked)[['L','c1'],['R','b1']].forEach(([x,id])=>{const n=o.length;if(at[x]&&at[x]!=lay(id)[1]){go(id);o[n].t+=' (원래 화면으로)';o[n].n=x=='L'?'왼쪽 페이더를 처음에 보이던 Ch 1~8로 되돌립니다. 조절한 값은 그대로 유지됩니다.':'FADER LAYER 칸의 맨 오른쪽 줄입니다. 오른쪽 페이더를 처음에 보이던 Bus 1~8로 되돌립니다. 조절한 값은 그대로 유지됩니다.'}});
+ return o}
+const HOME={k:'say',home:1,t:'완료! 원래 화면입니다',n:'믹서가 이 그림과 같은 상태면 끝난 것입니다. 조절한 값은 그대로 남아 있습니다.'};
+const fin=(T,l)=>l||T.every(a=>a.k=='say'||a.k=='save')?T:[...T,HOME];
+const back=sel('main','Main LR을 눌러 되돌아옵니다','잊으면 다음 조작이 인이어에 적용됩니다.');
+const UD=d=>d>0?'올립니다':'내립니다';
+const pcn='PC로 나가는 소리도 함께 바뀔 수 있어 조금씩 움직입니다.';
+const lock=(title,ids,n)=>({title,lock:1,steps:[look(ids,'엔지니어 전용 구역입니다. 조작하지 않습니다',n),say('엔지니어에게 연락합니다','언제부터, 어떤 소리가, 어디에서 이상한지 함께 전하면 빠릅니다.')]});
+const ask=(title,ops)=>({title,ask:ops});
+function diag(id,d,what){const b=blocks(Z,id,d),T=[main0];
+ if(!b.length)T.push(say('믹서에서 막힌 곳은 없습니다',DN[d]+'까지 가는 길의 MUTE, 페이더, 연결이 모두 켜져 있습니다.'),say('소리가 들어오는 쪽과 듣는 쪽 장비를 확인합니다','마이크 전원, 배터리, 수신기, 재생 중인 음악, 스피커나 인이어 전원 순서로 봅니다.'));
+ b.forEach(([x,why,k,from])=>{const n=by[x].no;if(LOCK.test(x)||k=='eng')T.push(look([x],'확인: '+why,LOCK.test(x)?'잠긴 칸입니다. 엔지니어에게 이 내용을 전합니다.':'이 채널의 SEL을 누르고 MAIN STEREO 불을 켜면 메인으로 나갑니다.'));else if(k=='send')T.push(sel(x),{k:'fade',ids:[from],to:-10,t:by[from].no+' 페이더를 천천히 올립니다',n:why+'. 들리는 만큼만 올립니다.'},back);else if(k=='mute')T.push(mute([x],false,n+'의 MUTE를 눌러 끕니다',why+'. 풀면 바로 소리가 나니 페이더를 먼저 낮춰도 좋습니다.'));else T.push({k:'fade',ids:[x],to:by[x].v>-60?Math.min(by[x].v,0):-10,t:n+' 페이더를 천천히 올립니다',n:why+'.'})});
+ T.push(say('소리가 나는지 확인합니다','지금 이 화면에 있는 설정으로 찾은 결과입니다. 실제 믹서가 다르면 실제 불빛을 따릅니다.'));
+ return{title:what+' → '+DN[d]+' 소리가 안 날 때 · 막힌 곳 '+b.length+'개',steps:T}}
+const lab=id=>by[id].no+(by[id].nm&&id!='lr'?' '+by[id].nm:'');
+const pr=id=>CFG.link[id]?[id,CFG.link[id]].sort():[id];
+/* hear a Korean word as the console's English name: compare how they sound */
+const RI=['g','kk','n','d','tt','r','m','b','pp','s','ss','','j','jj','ch','k','t','p','h'],RV=['a','ae','ya','yae','eo','e','yeo','ye','o','wa','wae','oe','yo','u','wo','we','wi','yu','eu','ui','i'],RF=['','g','g','gs','n','n','n','d','l','lg','lm','lb','ls','l','lp','l','m','b','bs','s','s','ng','j','ch','k','t','p','h'];
+const rom=w=>[...w].map(c=>{const n=c.charCodeAt(0)-0xac00;return n<0||n>11171?c:RI[n/588|0]+RV[(n%588)/28|0]+RF[n%28]}).join('');
+const skel=w=>w.toLowerCase().replace(/[^a-z]/g,'').replace(/oo|ou/g,'u').replace(/ee/g,'i').replace(/ae/g,'e').replace(/eo/g,'o').replace(/eu/g,'').replace(/y/g,'i').replace(/w/g,'').replace(/ch/g,'j').replace(/sh/g,'s').replace(/ph/g,'b').replace(/[kcq]/g,'g').replace(/t/g,'d').replace(/[pfv]/g,'b').replace(/r/g,'l').replace(/z/g,'j').replace(/x/g,'gs').replace(/(.)\1+/g,'$1');
+const near1=(a,b)=>{if(a==b)return true;if(Math.min(a.length,b.length)<5||Math.abs(a.length-b.length)>1)return false;let i=0;while(a[i]==b[i]&&i<a.length)i++;return a.slice(i+1)==b.slice(i+1)||a.slice(i)==b.slice(i+1)||a.slice(i+1)==b.slice(i)};
+/* everyday console words */
+const KO=[[/^(iem|ear|ears)$/,['인이어','아이이엠']],[/^(mon|monitor|wedge)$/,['모니터']],[/^(tkbak|tkbk|tb|talk|talkback)$/,['토크백']],[/^(mic|mc)$/,['마이크']],[/^(pin|lav|lavalier)$/,['핀','핀마이크']],[/^(hnd|hand|hh|handheld)$/,['핸드','핸드마이크']],[/^(mst|master|all)$/,['마스터','전체']],[/^(plat|plate|rev|reverb|hall|verb)$/,['리버브','플레이트']],[/^(dly|delay|echo)$/,['딜레이','에코']],[/^(vox|vocal|voc|vo)$/,['보컬']],[/^(lead|ld)$/,['리드']],[/^(cho|chorus|bgv|bv)$/,['코러스']],[/^(gt|gtr|guitar|eg)$/,['기타','일렉']],[/^(ag|aco|acoustic)$/,['통기타','어쿠스틱']],[/^(bass|ba|bs)$/,['베이스']],[/^(key|keys|syn|synth|keyboard)$/,['건반','키보드','신디']],[/^(pno|piano)$/,['피아노']],[/^(kick|kik|bd)$/,['킥']],[/^(snr|snare|sn|sd)$/,['스네어']],[/^(hat|hh|hihat)$/,['하이햇']],[/^(tom)$/,['탐']],[/^(oh|over|overhead)$/,['오버헤드']],[/^(drum|drums|dr)$/,['드럼']],[/^(stg|stage)$/,['무대','스테이지']],[/^(spk|speaker|spkr)$/,['스피커']],[/^(sub|subs)$/,['서브','우퍼']],[/^(legend)$/,['전설','레전드']],[/^(pc|usb|laptop|mac)$/,['피씨','컴퓨터']],[/^(fx)$/,['이펙트']],[/^(choir)$/,['합창','성가대']],[/^(pastor|speech)$/,['목사님','설교']]];
+const korean=n=>{const p=n.toLowerCase().replace(/([a-z])(\d)/g,'$1 $2').split(/[^a-z0-9]+/).filter(Boolean);let L=[''],hit=0;for(const w of p){const k=KO.find(([x])=>x.test(w));if(k)hit++;L=L.flatMap(a=>(k?k[1]:[w]).map(b=>a+b)).slice(0,24)}return hit?L.filter(x=>/[가-힣]/.test(x)):[]};
+const BUSY=/^(소리|크게|작게|너무|전체|메인|현장|마이|마이크|인이|인이어|안나|안들|커요|작아|꺼주|켜주|주세|조금|목소|목소리|본인|버스|채널|올려|내려|줄여|키워|에서|하울|삐소)/;
+/* strips named in the sentence: own names, console names, or "채널 3", "버스 2" */
+function finds(s){const o=[];let t=s.replace(/ /g,'');const W=[];
+ S.forEach(e=>{[CFG.al[e.id],SC[e.id].name].forEach(n=>{n=(n||'').toLowerCase().replace(/ /g,'');if(n.length>1)W.push([n,e.id])});korean(SC[e.id].name).forEach(k=>k.length>1&&W.push([k,e.id]));const n=e.id.slice(1).toLowerCase();({c:['채널','ch'],a:['aux','억스'],f:['fx'],b:['버스','bus'],m:['매트릭스','matrix'],d:['dca','디씨에이']})[e.id=='mc'||e.id=='lr'?'':e.id[0]]?.forEach(k=>W.push([k+n,e.id]));if(e.id[0]=='c')W.push([n+'번채널',e.id])});
+ /* spoken Korean at the start of a word, 2 to 6 syllables, against each English name */
+ const st=[];let k=0;s.split(' ').forEach(w=>{st.push(k);k+=w.length});const EN=S.map(e=>[skel(SC[e.id].name),e.id]).filter(x=>x[0].length>2&&!/^mig?s?bus/.test(x[0])),D=new Set(W.map(x=>x[0]));
+ st.forEach(i=>{for(let l=6;l>1;l--){const w=t.slice(i,i+l);if(w.length<l||!/^[가-힣]+$/.test(w)||D.has(w)||BUSY.test(w))continue;const q=skel(rom(w)),m=EN.filter(x=>x[0]==q),z=m.length?m:EN.filter(x=>near1(x[0],q));if(z.length){z.forEach(x=>W.push([w,x[1]]));break}}});
+ W.sort((a,b)=>b[0].length-a[0].length);let g=0;for(const[w]of W){let p;while((p=t.indexOf(w))>=0&&g++<50){const nx=t[p+w.length]||'';if(/\d$/.test(w)&&/\d/.test(nx)){t=t.slice(0,p)+'#'.repeat(w.length)+t.slice(p+w.length);continue}o.push({w,ids:[...new Set(W.filter(x=>x[0]==w).map(x=>x[1]))]});t=t.slice(0,p)+' '.repeat(w.length)+t.slice(p+w.length)}}
+ return o}
+function parse(q){
+ const s=q.toLowerCase().replace(/[.,!?]/g,'').replace(/\s+/g,' ').replace(/엠 알|에말|엠알|m r/g,'mr').replace(/인 이 ?어|이니어|인이 어/g,'인이어').trim();
+ const hit=finds(s),u=s.replace(/마이크/g,'mic').replace(/스피커/g,'spk').replace(/체크/g,''),mr=/mr|반주|음악/.test(s);
+ const none=/안 ?나|안 ?돼|안 ?들|꺼졌|먹통|안 ?켜/.test(u),loud=/크게 ?들(려|린|림)/.test(u),quiet=/작게 ?들(려|린|림)/.test(u);
+ const dir=loud?-3:quiet?3:/크게|키워|키우|올려|올리|높/.test(u)?3:/작게|줄여|줄이|내려|내리|낮/.test(u)?-3:/작|부족|약해/.test(u)?3:none?3:/커|크|큼|시끄/.test(u)?-3:0;
+ const on=/켜|풀어|풀기|해제/.test(u)&&!none,off=/꺼|끄|뮤트|음소거|안 ?써|안 ?쓰/.test(u)&&!on&&!/꺼졌/.test(u),dead=none&&!/작|부족|약해/.test(u);
+ const swap=(w,id)=>{const n={c:'채널 ',a:'aux ',f:'fx',b:'버스 ',m:'매트릭스 ',d:'dca '}[id[0]]+id.slice(1),i=s.replace(/ /g,'').indexOf(w);if(i<0)return n+' '+s;let k=0,a=-1,b=s.length;for(let j=0;j<=s.length;j++){if(s[j]==' ')continue;if(k==i&&a<0)a=j;if(k==i+w.length){b=j;break}k++}return s.slice(0,a)+n+' '+s.slice(b)};
+ const what=()=>ask('어떤 상태인가요?',[['소리가 작아요',s+' 작아요'],['소리가 커요',s+' 커요'],['소리가 안 나와요',s+' 안 나와요'],['꺼 주세요',s+' 꺼 주세요']]);
+ if(/파일|scn|씬|설정 ?넣|불러|load|가져오/.test(s)&&!hit.length)return{title:'설정 파일 넣기',steps:[say('PC의 M32-Edit에서 Save를 누릅니다','종류는 Scene을 고르고 새 이름으로 저장합니다. 옆의 Load는 누르지 않습니다.'),say('저장된 .scn 파일을 이 기기로 옮깁니다','메신저나 메일로 보내도 됩니다.'),say('위쪽 설정 버튼을 누르고 파일을 고릅니다','이름, 페이더, 라우팅, EQ가 한 번에 채워집니다.')]};
+ const kind=/핀/.test(s)?'핀':/핸드/.test(s)?'핸드':'',byKind=L=>{if(!kind||L.length<2)return L;const D=S.filter(e=>e.id[0]=='d'&&(e.nm.includes(kind)||korean(SC[e.id].name).some(k=>k.includes(kind)))).map(e=>+e.id[1]),R=L.filter(x=>(SC[x].grp||[]).some(g=>D.includes(g)));return R.length?R:L};
+ const earOf=ids=>{const B=Object.keys(DN).filter(k=>k!='main'&&/iem|ear|mon|인이어|모니터/i.test(DN[k]+' '+SC[k].name));let best=null,v=-30;ids.filter(x=>x[0]=='c').forEach(x=>B.forEach(b=>{const y=SC[x].s[b]?.[0]??INF;if(y>v){v=y;best=b}}));return best};
+ /* one word can name several strips: ask which */
+ const ear=/인이어|iem|모니터|귀/.test(s);let bus=null;const src=[];
+ for(const h of hit.sort((a,b)=>s.replace(/ /g,'').indexOf(a.w)-s.replace(/ /g,'').indexOf(b.w))){const b=h.ids.filter(isB),o=byKind(h.ids.filter(x=>!isB(x)));if(kind&&o.length&&o.every(x=>x[0]=='d')&&hit.some(y=>y!=h&&y.ids.some(isI)))continue;if(ear&&!bus&&!b.length&&!hit.some(y=>y.ids.some(isB)&&!/^(인이어|아이이엠)$/.test(y.w))){const m=earOf(h.ids);if(m){bus=m;if(!mr&&hit.filter(y=>y.ids.some(isI)).length<2&&/목소리|본인|마이크|핀|핸드/.test(s)){if(o.length>1)return ask('어느 채널인가요?',o.map(x=>[lab(x),'버스 '+m.slice(1)+' '+swap(h.w,x).replace(/인이어/g,'')]));src.push(o[0])}continue}}if(b.length&&!bus&&(!o.length||ear)){if(b.length>1&&!b.every(x=>pr(b[0]).includes(x)))return ask('어느 버스인가요?',b.map(x=>[lab(x),swap(h.w,x)]));bus=b[0]}
+  else{const c=o.filter(isI),use=c.length?c:o.length?o:b;if(use.length>1&&!use.every(x=>pr(use[0]).includes(x)))return ask('어느 채널인가요?',use.slice(0,8).map(x=>[lab(x),swap(h.w,x)]));src.push(use[0])}}
+ if(ear&&!bus){const L=Object.keys(DN).filter(k=>k!='main');if(!L.length)return ask('인이어로 쓰는 버스를 찾지 못했습니다. 버스 번호로 적어 주세요 (예: 버스 1 전체가 커요)',[]);return ask('어느 인이어(버스)인가요?',L.map(x=>[lab(x),'버스 '+x.slice(1)+' '+s.replace(/인이어|iem|모니터/g,'')]))}
+ let id=src[0];
+ if(!id&&mr){const L=S.filter(e=>/^[ca]/.test(e.id)&&/mr|pc|track|bgm|music|2tr|play|반주/i.test(e.nm)&&e.v>-90);const g=[...new Set(L.map(e=>pr(e.id)[0]))];if(g.length>1)return ask('어느 것이 MR인가요?',g.map(x=>[lab(x),swap('mr',x)]));id=g[0];if(!id)return ask('MR이 들어오는 채널을 찾지 못했습니다. 번호로 적어 주세요 (예: aux 1이 커요)',[])}
+ const nos=x=>pr(x).map(i=>by[i].no).join(', ');
+ if(/하울링|삐|피드백/.test(s)){const t=id||'lr';if(LOCK.test(t))return lockR(t);return{title:'하울링 멈추기',steps:[main0,fade(pr(t),-10,nos(t)+' 페이더를 바로 내립니다',id?'소리가 멈출 때까지 내립니다.':'어느 마이크인지 모를 때는 메인부터 내립니다.'),say('마이크를 스피커에서 멀리 떨어뜨립니다'),fade(pr(t),5,nos(t)+' 페이더를 조금씩 다시 올립니다','다시 울리면 그 직전 위치에 둡니다.')]}}
+ if(!id&&!bus&&/이펙트|효과|리버브|울림|에코|딜레이|메아리/.test(s)){const L=S.filter(e=>e.id[0]=='f'&&(e.nm||e.v>-90)).map(e=>e.id);const ids=L.length?L:['f1L','f1R'];if(ids.some(x=>LOCK.test(x)))return lockR(ids[0]);if(on||off)return{title:'이펙트 '+(off?'끄기':'켜기'),steps:[main0,mute(ids,off,'이펙트 채널을 '+(off?'모두 Mute합니다':'Mute에서 풉니다'),'FX RET에 이펙트가 돌아오는 채널이 있습니다.')]};if(!dir)return ask('어떻게 할까요?',[['줄이기',s+' 줄여'],['키우기',s+' 키워'],['끄기',s+' 꺼']]);return{title:'이펙트 '+(dir>0?'키우기':'줄이기'),steps:[main0,fade(ids,dir,'이펙트 채널 페이더를 3dB '+UD(dir),'FX RET에 이펙트가 돌아오는 채널이 있습니다.'),say('들어 보고 필요하면 조금 더 움직입니다')]}}
+ if(!id&&!bus&&/메인|전체|현장|spk/.test(u))id='lr';
+ if(!id&&!bus)return ask(CFG.raw?'무슨 상황인지 찾지 못했습니다. 채널 이름이나 번호를 넣어 적어 주세요':'아직 설정이 비어 있습니다. 번호로 적거나 설정 파일을 넣어 주세요 (예: 채널 1이 커요)',EX.map(x=>[x,x]));
+ if(id&&bus){if(LOCK.test(id)||LOCK.test(bus))return lockR(LOCK.test(id)?id:bus);if(dead)return DN[bus]?diag(id,bus,lab(id)):what();if(!dir)return what();const n=lab(bus);
+  return{title:n+' 안의 '+lab(id)+(dir>0?' 키우기':' 줄이기'),steps:[sel(bus),fade(pr(id),dir,nos(id)+' 페이더를 3dB '+UD(dir),n+'에서 듣는 소리만 바뀌고 메인은 그대로입니다.'),say('듣는 사람에게 괜찮은지 확인합니다','부족하면 같은 방법으로 조금 더 움직입니다.'),back]}}
+ const t=id||bus;if(LOCK.test(t))return lockR(t);
+ if(dead&&isI(t))return diag(t,'main',lab(t));
+ if(on||off)return{title:lab(t)+(off?' 끄기':' 켜기'),steps:[main0,mute(pr(t),off,off?J(nos(t),'을','를')+' Mute합니다':nos(t)+'의 Mute를 풉니다',off?'빨간색이 되면 꺼진 상태입니다.':'빨간 불이 꺼지면 켜진 상태입니다.')]};
+ if(!dir)return what();
+ return{title:lab(t)+(dir>0?' 키우기':' 줄이기'),steps:[main0,fade(pr(t),dir,nos(t)+' 페이더를 3dB '+UD(dir),eff(t).trim()+(dir>0?' "삐-" 소리가 나면 바로 내립니다.':'')),say('들어 보고 필요하면 조금 더 움직입니다')]}}
+const lockR=id=>({title:'잠긴 칸 · '+lab(id),lock:1,steps:[look([id],'잠긴 칸입니다. 조작하지 않습니다','바꿔야 한다면 이 칸을 선택하고 아래쪽 잠금 버튼으로 먼저 푸세요.')]});
+let EX=[],PEOPLE=[];
+function hints(){const u=k=>{const seen=new Set;return S.filter(e=>k.test(e.id)&&e.nm&&!/^mixbus/i.test(e.nm)&&!seen.has(e.nm)&&seen.add(e.nm))};const c=u(/^c/),b=Object.keys(DN).filter(k=>k!='main'),mrs=S.some(e=>/^[ca]/.test(e.id)&&/mr|pc|track|bgm|music|2tr|반주/i.test(e.nm)&&e.v>-90);
+ PEOPLE=c.slice(0,5).map(e=>e.nm);const n=i=>c[i]?.nm||'채널 '+(i+1),bn=b[0]?'버스 '+b[0].slice(1):'버스 1';
+ EX=[n(0)+' 소리가 작아요',n(1)+' 소리가 안 나와요',n(2)+' 꺼 주세요',bn+' 전체가 커요',bn+'에서 '+n(0)+' 소리가 작아요',...(mrs?['MR이 너무 커요']:[]),'삐 소리가 나요','메인 소리가 너무 커요','설정 파일 넣는 방법'];
+ $('ex').innerHTML=(PEOPLE.length?'<div class="who">'+PEOPLE.map(n=>`<button type="button">${esc(n)}</button>`).join('')+'</div>':'<div class="who" style="padding:0"></div>')+EX.map(x=>`<button type="button">${esc(x)}</button>`).join('')}
+
+setup('');
+let Z=fresh(),cur,ix=0,run=0,q='';
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const hot=es=>{document.querySelectorAll('.hot').forEach(e=>e.classList.remove('hot'));es.forEach(e=>e.classList.add('hot'))};
+const cap=(b,n,x)=>{$('cap').scrollTop=0;$('cap').innerHTML='<small></small><b></b><small></small>';const[e1,e2,e3]=$('cap').children;e1.textContent=x||'';e2.textContent=b;e3.textContent=n||''};
+const targets=a=>a.k=='lay'?[$('hb-'+a.v)]:a.k=='sof'?[$('sof')]:a.k=='sid'?[slot(a.id)]:a.k=='ms'?[$('ms')]:a.ids?a.ids.map(slot):[];
+const point=e=>{const m=$('mix').getBoundingClientRect(),r=e.getBoundingClientRect();$('cur').style.opacity=1;$('cur').style.transform=`translate(${r.left-m.left+r.width/2}px,${r.top-m.top+r.height/2}px)`};
+const btn=()=>{$('pv').disabled=!cur||ix==0;$('nx').textContent=cur&&ix==cur.steps.length-1?'완료':'다음';$('re').disabled=!cur};
+async function step(i){const me=++run,T=cur.steps,a=T[ix=i];btn();markRows(a);
+ const z=structuredClone(cur.z0);T.slice(0,i).forEach(x=>apply(z,x));if(a.k=='look')apply(z,a);paint(z);let nt=a.n||'';if(a.k=='fade'&&a.d){const v=val(z,a.ids[0]),w=Math.min(10,v+a.d);nt=(v<=-90?'지금 -∞입니다. ':`${fmt(v)} → ${fmt(w)}${w==10?' (끝까지)':''}. `)+nt}
+ cap(a.t,nt,`${cur.title}${cur.warn?' · '+cur.warn:''} · ${i+1}/${T.length}`);
+ const es=targets(a),sub=c=>es.map(e=>e.querySelector(c));document.querySelectorAll('.cp b').forEach(b=>b.hidden=true);hot(!es.length||!es[0].classList.contains('q')?es:a.k=='sid'?sub('.sl'):a.k=='mute'?sub('.m'):a.k=='fade'?[...sub('.cp'),...sub('.nm')]:[...sub('.nm'),...sub('.m')]);$('cur').classList.remove('p');
+ if(!es.length)$('cur').style.opacity=0;else{
+  await wait(250);if(me!=run)return;
+  
+  const s=es[0],t=a.k=='fade'?s.querySelector('.cp'):a.k=='sid'?s.querySelector('.sl'):a.k=='mute'?s.querySelector('.m'):a.k=='look'?s.querySelector('.nm'):s;
+  $('tag').textContent=a.k=='lay'?(a.x=='L'?LN:RN)[a.v]:a.k=='sof'?'FADER FLIP':a.k=='ms'?'MAIN STEREO':a.k=='sid'?by[a.id].no+' SEL':a.k=='mute'?'MUTE':a.k=='fade'?a.ids.map(i=>by[i].no).join(', '):'';{const m=$('mix').getBoundingClientRect(),c=t.getBoundingClientRect();$('tag').style.top=/^(lay|sof|ms)$/.test(a.k)?$('ph').getBoundingClientRect().top+$('ph').getBoundingClientRect().height*gy(778)/100-c.top-c.height/2-4+'px':'';$('tag').classList.toggle('l',c.left-m.left>m.width*.6)}
+  lastT=t;seek(t);$('cur').style.transition='';
+  point(t);await wait(850);if(me!=run)return;if(!a.chk&&a.k!='look')$('cur').classList.add('p');await wait(180);if(me!=run)return;
+  apply(z,a);paint(z);
+  if(a.k=='fade'){const m=$('mix').getBoundingClientRect(),v=val(z,a.ids[0]);es.slice(-1).forEach(e=>{const b=e.querySelector('.cp b');b.hidden=false;b.textContent=a.to!==undefined?(a.to<-90?'맨 아래':'천천히'):(a.d>0?'▲ ':'▼ ')+Math.abs(a.d)+'dB'});const r=$('ph').getBoundingClientRect(),[x,y]=fp(+es[0].id.slice(1),v);$('cur').style.transform=`translate(${r.left-m.left+r.width*gx(x)/100}px,${r.top-m.top+r.height*gy(y)/100}px)`;await wait(950);if(me!=run)return}
+  $('cur').classList.remove('p')}}
+const open=on=>{const gd=document.body.classList;gd.toggle('gd',on);syncRb();if(!on)markRows({});if(on)$('zoom').hidden=true;$('panel').hidden=!on;$('info').hidden=on;if(!on)$('ctl').hidden=true;$('ph').classList.toggle('lock',on)};
+function idle(){run++;kb=false;$('say').hidden=true;cur=null;ix=0;q='';$('q').value='';hot([]);document.querySelectorAll('.cp b').forEach(b=>b.hidden=true);paint(Z);$('cur').style.opacity=0;open(false)}
+function show(t){idle();q=t;$('q').value=t;open(true);const r=parse(t);$('panel').classList.toggle('lock',!!r.lock);$('ctl').hidden=!!r.ask;$('panel').classList.toggle('ask',!!r.ask);
+ if(r.ask){cap(r.title);r.ask.forEach(([l,x])=>{const b=document.createElement('button');b.className='chip';b.textContent=l;b.onclick=()=>show(x);$('cap').append(b)});return}
+ cur={...r,z0:structuredClone(Z),steps:fin(compile(r.steps,r.lock),r.lock)};step(0)}
+
+const sug=()=>{const t=$('q').value.trim();let n=0;[...$('ex').children].forEach((b,i)=>{const k=!i?(!t||t==q):!t||t==q||t.split(/\s+/).every(w=>b.textContent.toLowerCase().includes(w.toLowerCase()));b.hidden=!k;n+=k});$('ex').hidden=!n;$('say').hidden=true};
+$('q').onfocus=()=>{if(!kb)sug()};$('q').oninput=sug;
+$('f').onfocusout=e=>{if(!$('f').contains(e.relatedTarget))$('ex').hidden=true};
+$('f').onkeydown=e=>{if(e.key=='Escape'){$('ex').hidden=true;$('q').blur()}};
+$('ex').onpointerdown=e=>e.preventDefault();
+$('ex').onclick=e=>{const b=e.target.closest('button');if(b){$('ex').hidden=true;$('q').blur();show(b.textContent)}};
+$('f').onsubmit=e=>{e.preventDefault();const t=$('q').value.trim();if(t){$('ex').hidden=true;$('q').blur();show(t)}else $('q').focus()};
+$('x').onclick=idle;
+$('pv').onclick=()=>{if(cur){step(Math.max(0,ix-1))}};
+$('nx').onclick=()=>{if(!cur)return;if(ix<cur.steps.length-1)return step(ix+1);if(!cur.lock){const z=structuredClone(cur.z0);cur.steps.forEach(a=>apply(z,a));Z=z}idle()};
+$('re').onclick=()=>{if(cur)step(0)};
+
+/* voice: page dictation, then the browser's recogniser, then the keyboard's own microphone */
+let dict=null,rec=null,live=false,kb=false,kt=0,lead='';
+window.claude?.use?.('dictation').then(d=>{dict=d;if(d){d.onPartial(({text})=>{$('q').value=(lead+' '+text).trim()});d.onFinal(({text})=>{lead=(lead+' '+text).trim();$('q').value=lead;clearTimeout(kt);kt=setTimeout(()=>{d.stop();heard()},700)});d.onState(({state})=>{mic(state=='listening');if(state=='idle')heard()})}}).catch(()=>{});
+const mic=on=>{live=on;$('mic').classList.toggle('on',on);$('mic').setAttribute('aria-label',on?'듣기 멈추기':'말로 검색')};
+const tip=t=>{$('ex').hidden=true;$('say').textContent=t;$('say').hidden=!t};
+const heard=()=>{clearTimeout(kt);const t=$('q').value.trim();if(!t||t==q)return;lead='';kb=false;tip('');$('q').blur();$('ex').hidden=true;show(t)};
+const keyboard=()=>{kb=true;$('q').value='';$('q').focus();tip('키보드의 마이크 버튼을 누르고 말하세요. 말을 멈추면 저절로 검색합니다.')};
+let noRec=false;
+$('mic').onpointerdown=e=>e.preventDefault();
+$('mic').onclick=()=>{
+ if(live){dict&&!rec?dict.stop():rec?.stop();return}
+ lead='';
+ if(dict){$('q').value='';tip('듣고 있어요. 예: 채널 1 소리가 작아요');dict.start().catch(e=>{mic(false);if(e?.code!='dismissed'&&e?.name!='dismissed')dict=null;keyboard()});return}
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R||noRec)return keyboard();
+ try{rec=new R;rec.lang='ko-KR';rec.interimResults=true;rec.maxAlternatives=1;let bad='';
+  rec.onstart=()=>{mic(true);tip('듣고 있어요. 예: 채널 1 소리가 작아요')};
+  rec.onresult=e=>{$('q').value=[...e.results].map(x=>x[0].transcript).join(' ').trim()};
+  rec.onerror=e=>{bad=e.error};
+  rec.onend=()=>{mic(false);rec=null;if(bad=='not-allowed'||bad=='service-not-allowed'||bad=='audio-capture'||bad=='network'){noRec=true;tip('여기서는 바로 듣기를 쓸 수 없습니다. 검색창을 누르고 키보드의 마이크로 말하세요.');kb=true}else if(!$('q').value.trim())tip('잘 듣지 못했습니다. 마이크를 다시 눌러 주세요.');else heard()};
+  $('q').value='';rec.start()}catch{rec=null;noRec=true;keyboard()}};
+$('q').addEventListener('input',()=>{if(!kb)return;$('ex').hidden=true;clearTimeout(kt);kt=setTimeout(heard,1600)});
+/* routing lists: the crew's own names, live values, click to jump to the strip */
+let rows=[];
+function list(){const gp=[['Input',LYs('c',32)],['Aux',LYs('a',8)],['Fx',['f1L','f1R','f2L','f2R','f3L','f3R','f4L','f4R']],['Bus',LYs('b',16)],['Matrix',LYs('m',6)],['Group DCA',LYs('d',8)],['Main',['lr','mc']]];
+ $('rl').innerHTML=gp.map(([t,ids])=>{let h='<h2>'+t+'</h2>',e=[];const num=id=>id=='lr'?'L/R':id=='mc'?'M/C':id.slice(1),fl=()=>{if(!e.length)return;const w=e.length>1?num(e[0])+'–'+num(e[e.length-1]):num(e[0]);h+=`<button type="button" data-r="${e[0]}" class="emp"><i>${w}</i><b style="font-weight:400">Empty</b><span></span></button>`;e=[]};
+  ids.forEach(id=>{const s=by[id],n=s.nm&&!/^(mixbus|dca|matrix) ?\d*$/i.test(s.nm)?s.nm:'';if(!n&&!LOCK.test(id)&&(s.v<=-60||!CFG.raw)&&!/^(lr|mc)$/.test(id))return e.push(id);fl();h+=`<button type="button" data-r="${id}"><i>${num(id)}</i><b style="font-weight:600">${esc(n||(id=='lr'?'Main':id=='mc'?'Mono/Center':s.no))}</b><span></span></button>`});fl();return h}).join('');
+ rows=[...document.querySelectorAll('[data-r]')]}
+function markRows(a){const ids=a.ids||(a.id?[a.id]:[]);rows.forEach(e=>e.classList.toggle('now',ids.includes(e.dataset.r)));const e=rows.find(x=>x.dataset.r==ids[0]),b=$('rl');if(e&&b.clientHeight)b.scrollTo({top:e.offsetTop-(b.offsetTop)-b.clientHeight/2,behavior:still?'auto':'smooth'})}
+let lastS='c1';function routes(z){rows.forEach(e=>{const id=e.dataset.r,off=z.m[id]||dcaOff(z,id);const em=e.classList.contains('emp');e.lastChild.textContent=em?'':off?'MUTE':fmt(z.f.main[id]);e.classList.toggle('off',!!off);e.classList.toggle('sel',z.sid==id);});if(lastS!=z.sid){lastS=z.sid;if(cur)return;const e=rows.find(x=>x.dataset.r==z.sid),b=$('rl');if(e&&b.clientHeight){const y=e.offsetTop-b.offsetTop;if(y<b.scrollTop+30||y>b.scrollTop+b.clientHeight-60)b.scrollTo({top:y-b.clientHeight/2,behavior:still?'auto':'smooth'})}}}
+$('rl').onclick=ev=>{const e=ev.target.closest('[data-r]');if(!e||cur)return;const id=e.dataset.r,[x,k]=lay(id);if(x!='M')Z[x]=k;Z.sid=id;paint(Z);const q=slot(id);hot([q.querySelector('.nm'),q.querySelector('.sl')]);seek(q.querySelector('.nm'));setTimeout(()=>{if(!cur)hot([])},2500);if(innerWidth<560){document.body.classList.remove('rt');syncRb()}
+ info(who(id),(x=='M'?'맨 오른쪽 MAIN 칸':(x=='L'?'왼쪽':'오른쪽')+' 페이더 묶음의 '+((x=='L'?LY:RY)[k].indexOf(id)+1)+'번째 칸 · '+(x=='L'?LN:RN)[k])+' 버튼. '.replace(x=='M'?' 버튼. ':'\0','. ')+(LOCK.test(id)?'잠긴 칸입니다.':sum(id)));tools()};
+const bc=document.body.classList,docked=()=>innerWidth>=900;
+const syncRb=()=>$('rb').setAttribute('aria-expanded',docked()?!bc.contains('nl'):bc.contains('rt'));
+$('rb').onclick=()=>{bc.toggle(docked()?'nl':'rt');syncRb();if(cur)markRows(cur.steps[ix])};addEventListener('resize',syncRb);syncRb();
+/* free play */
+const HELLO='<b>자유롭게 눌러 보세요.</b> 페이더와 노브는 위아래로 끕니다. 실제 믹서는 바뀌지 않습니다.';
+const LD=Object.fromEntries([...Object.keys(LN).map(k=>[k,'왼쪽 페이더가 '+LN[k]+' 칸으로 바뀌었습니다.']),...Object.keys(RN).map(k=>[k,'오른쪽 페이더가 '+RN[k]+' 칸으로 바뀌었습니다.'])]);
+const D={'TALK A':'누르고 있는 동안 토크백 마이크로 말하는 버튼입니다. 어디로 나갈지는 설정에 따라 다릅니다.','TALK B':'토크백 두 번째 버튼입니다. 어디로 나갈지는 설정에 따라 다릅니다.','TALK LEVEL':'토크백 마이크의 크기입니다.','MONITOR LEVEL':'엔지니어용 모니터 스피커의 크기입니다.','PHONES LEVEL':'믹서에 꽂은 헤드폰의 크기입니다.',DIM:'모니터 소리를 잠시 작게 줄입니다.','CONFIG / PREAMP|GAIN':'마이크가 믹서로 들어오는 첫 크기입니다. 바꾸면 현장, 인이어, PC 소리가 모두 달라집니다.','CONFIG / PREAMP|FREQUENCY':'LOW CUT이 어느 높이 아래의 저음을 자를지 정합니다.','48 V':'콘덴서 마이크에 전원을 보냅니다. 잘못 켜면 큰 소리가 나거나 장비가 상할 수 있습니다.','Ø':'소리의 위상을 뒤집습니다. 마이크 두 개의 소리가 서로 지워질 때 씁니다.','LOW CUT':'웅웅거리는 낮은 소리를 잘라 냅니다.','GATE|THRESHOLD':'이보다 작은 소리는 게이트가 막습니다.',GATE:'작은 잡음이 들어오지 않게 막는 기능을 켜고 끕니다.','DYNAMICS|THRESHOLD':'이보다 큰 소리를 컴프레서가 눌러 줍니다.',COMP:'큰 소리와 작은 소리의 차이를 줄이는 컴프레서를 켜고 끕니다.',WIDTH:'EQ가 영향을 주는 폭입니다.','EQUALISER|FREQUENCY':'EQ로 조절할 소리의 높낮이를 고릅니다.','EQUALISER|GAIN':'고른 높낮이의 소리를 키우거나 줄입니다.',HIGH:'EQ에서 높은 소리를 고릅니다.','HI MID':'EQ에서 중간보다 높은 소리를 고릅니다.','LO MID':'EQ에서 중간보다 낮은 소리를 고릅니다.',LOW:'EQ에서 낮은 소리를 고릅니다.',MODE:'EQ가 깎는 모양을 바꿉니다.',EQ:'선택한 채널의 EQ를 켜고 끕니다.','M/C LEVEL':'모노/센터 출력으로 보내는 양입니다.','PAN / BAL':'소리를 왼쪽이나 오른쪽으로 옮깁니다. 가운데가 기본입니다.','MONO CENTRE':'선택한 채널을 모노/센터 출력으로 보냅니다.','TALKBACK|TALK LEVEL':'토크백 버튼에 쓰는 마이크의 크기입니다.',REM:'페이더로 컴퓨터의 음악 프로그램을 조종하는 모드입니다.','CLR SOLO':'켜져 있는 SOLO를 모두 끕니다.','화면 노브':'화면 아래쪽에 표시된 항목을 바꿉니다.',HOME:'선택한 채널의 기본 화면입니다.',METERS:'모든 채널의 소리 크기를 봅니다.',ROUTING:'입력과 출력의 연결을 봅니다. 실제 믹서에서 잘못 바꾸면 소리가 끊깁니다.',LIBRARY:'채널이나 이펙트 설정을 저장하고 불러옵니다.',EFFECTS:'리버브와 딜레이의 종류와 값을 정합니다.',SETUP:'믹서 전체 설정입니다.','화면|MONITOR':'모니터, 토크백 설정입니다.',SCENES:'믹서 전체 설정을 저장하고 불러옵니다. 불러오면 모든 값이 한꺼번에 바뀝니다.','MUTE GRP':'여러 채널을 한 번에 끄는 뮤트 그룹입니다.',UTILITY:'지금 화면의 추가 메뉴입니다.'};
+var ENG={test:()=>false},engS=ENG;
+const info=(b,t,e)=>{$('msg').innerHTML='<b></b> <span></span> <em></em>';const[x,y,z]=$('msg').children;x.textContent=b;y.textContent=t||'';z.textContent=e?'엔지니어 설정이니 실제 믹서에서는 바꾸지 마세요.':''};
+const who=id=>nameOf(id)+(by[id]?.nm&&id!='lr'?' '+by[id].nm:'');
+const pair=id=>CFG.link[id]?[id,CFG.link[id]]:[id];
+const flow=id=>{const[k]=loc(Z,id);return k=='main'?'':isB(id)?who(Z.sid)+' → '+who(id):who(id)+' → '+who(Z.sid)};
+const tellF=id=>info(flow(id)||who(id),fmt(val(Z,id))+' dB'+(flow(id)?' · 기준값 '+fmt((sends()[loc(Z,id)[0]]||{})[loc(Z,id)[1]]??INF)+' dB (보내는 양)':' · 기준값 '+fmt(by[id].v)+' dB.'+eff(id)),ENG.test(id)||flow(id)&&ENG.test(Z.sid));
+const setF=(id,v)=>{if(locked(id))return deny(id);const y=Math.round(Math.min(10,v)*10)/10;pair(id).forEach(i=>put_(Z,i,v<=-70?INF:y));paint(Z);tellF(id)};
+const yv=y=>{if(y<=1366)return 10;for(let i=1;i<DB.length;i++)if(y<=DB[i][1]){const[a,p]=DB[i-1],[b,q]=DB[i];return a+(y-p)/(q-p)*(b-a)}return INF};
+const setK=(h,v)=>{if(!has(h))return none_(h);goPage(h);if(CHK.includes(h.s)&&LOCK.test(Z.sid)){paint(Z);return deny(Z.sid)}Z.kn[hk(Z,h)]=Math.max(0,Math.min(100,v));paint(Z);tellK(h)};
+const desc=h=>D[h.s+'|'+h.t]||D[h.t]||'';
+const goPage=h=>{if(h.s!='화면'&&h.s!='채널'&&h.s!='FADER LAYER'&&h.s!='REC'){Z.page=h.s;if(innerWidth>=900)$('zoom').hidden=false}};
+const has=h=>{const c=SC[Z.sid]||{};return({'CONFIG / PREAMP':/GAIN|48|Ø/.test(h.t)?c.gain:c.lc,GATE:c.gate,DYNAMICS:c.comp,EQUALISER:c.b,'MAIN BUS':/PAN/.test(h.t)?c.pan:c.lr})[h.s]!==undefined||!CHK.includes(h.s)};
+const none_=h=>{goPage(h);paint(Z);info(h.t+' · '+who(Z.sid),'이 칸에는 없는 기능입니다. INPUTS 1-8을 누르고 마이크 채널의 SEL을 먼저 누르세요.')};
+const tellK=h=>info(h.t+(CHK.includes(h.s)?' · '+who(Z.sid):''),desc(h)+' ('+ktxt(Z,h)+')',engS.test(h.s));
+const sum=id=>{const c=SC[id],o=[];if(c.gain!==undefined)o.push('GAIN '+fmt(c.gain));if(c.lc!==undefined)o.push('LOW CUT '+(c.lc?hz(c.lf):'꺼짐'));if(c.gate!==undefined)o.push('GATE '+(c.gate?'켜짐':'꺼짐'));if(c.comp!==undefined)o.push('COMP '+(c.comp?'켜짐':'꺼짐'));if(c.eq!==undefined)o.push('EQ '+(c.eq?'켜짐':'꺼짐'));
+ if(/^[caf]/.test(id)){const t=Object.keys(DN).filter(d=>!blocks(Z,id,d).length).map(d=>DN[d]);o.push('지금 나가는 곳: '+(t.length?t.join(', '):'없음'+(dcaOff(Z,id)?' ('+by[dcaOff(Z,id)].no+' MUTE)':'')))}return o.join(' · ')||'선택했습니다.'};
+/* strips nobody but the engineer may move */
+var LOCK={test:id=>CFG.lock.includes(id)};const locked=id=>LOCK.test(id)||loc(Z,id)[0]!='main'&&LOCK.test(Z.sid);
+const deny=(id,el)=>{info('잠긴 칸 · '+who(id),'잠가 둔 칸이라 움직이지 않습니다. 아래쪽 잠금 버튼으로 풀 수 있습니다. 값은 볼 수 있습니다: '+fmt(val(Z,id))+' dB');if(el){el.classList.remove('no');void el.offsetWidth;el.classList.add('no')}};
+function press(e){press_(e);tools()}
+function press_(e){
+ const q=e.closest('.q'),id=q&&q.dataset.id;
+ if(e.id=='sof'){Z.sof=Z.sof?0:1;paint(Z);const b=isB(Z.sid),i=isI(Z.sid);return info('FADER FLIP '+(Z.sof?'켜짐':'꺼짐'),!Z.sof?'페이더가 원래 소리 크기로 돌아왔습니다.':b?'왼쪽 페이더가 '+who(Z.sid)+' 쪽으로 보내는 양으로 바뀌었습니다.':i?'오른쪽 BUS 페이더가 '+who(Z.sid)+' 채널을 보내는 양으로 바뀌었습니다.':'먼저 BUS나 채널의 SEL을 눌러야 보내는 양이 나옵니다.')}
+ if(e.id=='ms'){if(LOCK.test(Z.sid))return deny(Z.sid,e);if(/^(d|m|lr)/.test(Z.sid))return info('MAIN STEREO',who(Z.sid)+'에는 쓰지 않는 버튼입니다.');Z.tog[Z.sid+'|MS']=msOn(Z)?0:1;paint(Z);return info('MAIN STEREO '+(msOn(Z)?'켜짐':'꺼짐')+' · '+who(Z.sid),msOn(Z)?'이 채널이 메인 스피커로 나갑니다.':'이 채널이 메인 스피커로 나가지 않습니다.',1)}
+ if(e.classList.contains('hb')){const k=e.id.slice(3);if(LN[k])Z.L=k;else Z.R=k;paint(Z);return info(LN[k]||RN[k],LD[k])}
+ if(e.dataset.h){const h=HITS[e.dataset.h];
+  if(h.t=='SOLO'){const i=e.dataset.id;if(!by[i])return info('비어 있는 칸입니다.');Z.solo[i]=!Z.solo[i];paint(Z);return info('SOLO '+(Z.solo[i]?'켜짐':'꺼짐')+' · '+who(i),'헤드폰이나 모니터로 이 채널만 골라 듣습니다. 보통 현장 소리는 바뀌지 않습니다.')}
+  if(h.t=='CLR SOLO'){Z.solo={};paint(Z);return info(h.t,desc(h))}
+  if(h.kn){if(!has(h))return none_(h);goPage(h);paint(Z);return tellK(h)}
+  if(h.ar)return info(h.t,'화면 안에서 탭이나 항목을 옮깁니다.');
+  if(h.s=='화면'){Z.page=h.t;paint(Z);return info(h.t,desc(h))}
+  if(h.t=='VIEW'){Z.page=Z.page==h.s?'HOME':h.s;if(innerWidth>=900)$('zoom').hidden=false;paint(Z);return info(h.s+' VIEW','이 칸의 설정이 믹서 화면에 나옵니다. 화면을 누르면 크게 보입니다.')}
+  if(!has(h))return none_(h);
+  goPage(h);
+  if(CHK.includes(h.s)&&!BANDS.includes(h.t)&&LOCK.test(Z.sid)){paint(Z);return deny(Z.sid,e)}
+  if(h.t=='MODE'){const b=band(Z),n=ETY[(ETY.indexOf(ety(Z,b))+1)%6];Z.tog[Z.sid+'|'+b+'|MODE']=n;paint(Z);return info('MODE '+n+' · '+b,({PEQ:'고른 높낮이 주변만 올리고 내립니다.',VEQ:'PEQ와 비슷하고 폭이 더 부드럽습니다.',HSHV:'고른 높이보다 높은 소리를 모두 올리고 내립니다.',LSHV:'고른 높이보다 낮은 소리를 모두 올리고 내립니다.',HCUT:'고른 높이보다 높은 소리를 잘라 냅니다.',LCUT:'고른 높이보다 낮은 소리를 잘라 냅니다.'})[n],1)}
+  if(h.s=='ASSIGN'){const i=h.t-1,a=CFG.asg[i]||{k:'none'},n=asT(i)[0];
+   if(a.k=='mute'){if(LOCK.test(a.id)){paint(Z);return deny(a.id,e)}const v=!Z.m[a.id];pair(a.id).forEach(x=>Z.m[x]=v);paint(Z);return info(h.t+'번 · '+n+(v?' MUTE':' 켜짐'),'불이 켜지면 '+J(by[a.id].no,'이','가')+' MUTE됩니다.')}
+   if(a.k=='fx'&&CFG.fx[a.n].ms){const t=performance.now(),d=t-(tapT[i]||0),k='tap'+a.n;tapT[i]=t;if(d>120&&d<3000){Z[k]=Math.round(d);paint(Z);return info(h.t+'번 · '+n,fxt(CFG.fx[a.n],Z[k])+'로 맞췄습니다.')}paint(Z);return info(h.t+'번 · '+n,'박자에 맞춰 두 번 이상 누르면 '+(CFG.fx[a.n].rv?'잔향 길이가':'메아리 간격이')+' 그 속도로 바뀝니다.')}
+   paint(Z);return info(h.t+'번 · '+n,a.k=='none'?'지정된 기능이 없습니다. 설정 파일을 넣으면 연결된 기능이 나옵니다.':'설정 파일에 기능이 지정된 버튼입니다. 눌렀을 때의 동작은 엔지니어에게 확인하세요.')}
+  if(/^TALK [AB]/.test(h.t)){const k=hk(Z,h);Z.tog[k]=Z.tog[k]?0:1;paint(Z);return info(h.t+(Z.tog[k]?' 켜짐':' 꺼짐'),CFG.talk[h.t=='TALK A'?0:1]?'설정된 곳으로 토크백 마이크 소리가 나갑니다.':'보낼 곳이 지정되어 있지 않아 눌러도 소리가 나가지 않습니다.')}
+  if(BANDS.includes(h.t)){Z.tog[Z.sid+'|band']=h.t;paint(Z);return info(h.t+' · '+who(Z.sid),desc(h),1)}
+  const k=hk(Z,h);Z.tog[k]=tg(Z,h)?0:1;paint(Z);return info(h.t+' '+(Z.tog[k]?'켜짐':'꺼짐')+(CHK.includes(h.s)?' · '+who(Z.sid):''),h.s=='ASSIGN'?'엔지니어가 원하는 기능을 넣어 두는 버튼입니다. 무엇이 들어 있는지는 엔지니어에게 확인하세요.':desc(h),engS.test(h.s))}
+ if(!q)return;
+ if(!by[id])return info((id&&id!='mc'?nameOf(id)+' · ':'')+'비어 있는 칸입니다.');
+ if(e.classList.contains('sl')||e.classList.contains('nm')){Z.sid=id;paint(Z);return info(who(id)+' 선택',Z.sof&&isB(id)?'왼쪽 페이더가 이 버스로 보내는 양으로 바뀌었습니다.':sum(id),ENG.test(id))}
+ if(e.classList.contains('m')){if(LOCK.test(id))return deny(id,e);const v=!Z.m[id];pair(id).forEach(i=>Z.m[i]=v);paint(Z);return info(who(id)+(v?' 꺼짐':' 켜짐'),(v?'소리가 나지 않습니다.':dcaOff(Z,id)?by[dcaOff(Z,id)].no+' MUTE도 풀어야 소리가 납니다.':'소리가 다시 나갑니다.')+eff(id,1),ENG.test(id))}}
+const tapT={};
+/* name and lock for the selected strip */
+function tools(){const id=Z.sid;$('lk').textContent=LOCK.test(id)?'잠금 풀기':'잠그기';$('nmb').textContent='이름'}
+$('lk').onclick=()=>{const id=Z.sid,on=!LOCK.test(id);pair(id).forEach(x=>{CFG.lock=CFG.lock.filter(y=>y!=x);if(on)CFG.lock.push(x)});keep();list();paint(Z);tools();info(who(id)+(on?' 잠금':' 잠금 해제'),on?'이제 페이더와 MUTE가 움직이지 않습니다.':'이제 움직일 수 있습니다.')};
+$('nmb').onclick=()=>{const id=Z.sid;$('msg').innerHTML='<form id="nf"><label for="ni"></label><input id="ni" maxlength="16" autocomplete="off"><button>저장</button></form>';$('msg').querySelector('label').textContent=nameOf(id)+' 이름';const n=$('ni');n.value=by[id].nm;n.focus();n.select();
+ $('nf').onsubmit=e=>{e.preventDefault();const v=n.value.trim();if(v&&v!=SC[id].name)CFG.al[id]=v;else delete CFG.al[id];names();keep();list();hints();paint(Z);info(who(id),v?'이 이름으로 말하거나 검색할 수 있습니다.':'원래 이름으로 돌아왔습니다.')}};
+/* loading a scene */
+const card=(t,n,bad)=>{$('ct').textContent=t;$('cn').textContent=n;$('cn').style.color=bad?'#b3261e':'';$('cz').hidden=!CFG.raw;$('cx').textContent=CFG.raw?'닫기':'빈 상태로 써 보기';$('card').hidden=false};
+const useScene=(raw,file)=>{if(cur)idle();CFG.file=file;if(CFG.raw!=raw){CFG.al={};CFG.lock=[]}setup(raw);keep();Z=fresh();lastS='c1';list();hints();idle();tools()};
+const take=async f=>{if(!f)return;let t='';try{t=f.size>3e6?'':await f.text()}catch{}if(!isScene(t))return card('이 파일은 읽을 수 없습니다','M32-Edit이나 X32-Edit에서 Scene으로 저장한 .scn 파일을 골라 주세요. 지금 설정은 그대로입니다.',1);useScene(t,f.name);$('card').hidden=true;info('설정을 넣었습니다',f.name+' · 이름이 있는 칸 '+S.filter(s=>SC[s.id].name).length+'개. 한글로 검색하려면 칸을 고르고 이름을 눌러 한글 이름을 붙이세요.')};
+$('im').onclick=()=>card(CFG.raw?'지금 설정: '+CFG.file:'설정이 비어 있습니다',CFG.raw?'다른 파일을 넣으면 이 설정 대신 새 설정이 채워집니다. 붙인 이름과 잠금도 지워집니다.':'M32나 X32의 Scene 파일(.scn)을 넣으면 채널 이름, 페이더, 라우팅, EQ가 채워집니다.');
+$('cf').onchange=e=>{take(e.target.files[0]);e.target.value=''};$('cx').onclick=()=>{$('card').hidden=true};$('cz').onclick=()=>{useScene('','');$('card').hidden=true;info('백지로 되돌렸습니다','실제 믹서는 바뀌지 않습니다.')};
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();take(e.dataTransfer?.files[0])});
+const openZ=()=>{$('zoom').hidden=!$('zoom').hidden};$('scr').onclick=e=>{e.stopPropagation();openZ()};$('scr').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();e.stopPropagation();openZ()}};$('zx').onclick=()=>{$('zoom').hidden=true};
+const HS='.hit,.hb,.sl,.m,.nm';
+document.querySelectorAll('.hb,.sl,.m').forEach(e=>{e.tabIndex=0;e.setAttribute('role','button');e.setAttribute('aria-label',e.id=='sof'?'FADER FLIP':e.id=='ms'?'MAIN STEREO':e.id?(LN[e.id.slice(3)]||RN[e.id.slice(3)]):e.classList.contains('sl')?'SEL':'MUTE')});
+document.querySelectorAll('.cp').forEach(e=>{e.tabIndex=0;e.setAttribute('role','slider');e.setAttribute('aria-label','페이더')});
+const coarse=matchMedia('(pointer:coarse)').matches;let dragged=false;
+const near=(e,sel,max)=>{let b=null,m=max;$('ph').querySelectorAll(sel).forEach(x=>{const r=x.getBoundingClientRect(),d=Math.hypot(Math.max(r.left-e.clientX,0,e.clientX-r.right),Math.max(r.top-e.clientY,0,e.clientY-r.bottom));if(d<m){m=d;b=x}});return b};
+$('ph').onclick=e=>{if($('ph').classList.contains('lock'))return;if(dragged){dragged=false;return}const t=e.target.closest(HS)||coarse&&near(e,HS,14);if(t)press(t)};
+$('zp').onclick=()=>zoomBtn(1.5);$('zm').onclick=()=>zoomBtn(1/1.5);$('z0').onclick=()=>{vz={k:1,x:0,y:0};cam()};
+/* pinch, wheel and drag-to-pan */
+let stopDrag=null;const pts=new Map;let pin=null,pan=null;
+$('hw').addEventListener('wheel',e=>{const h=$('hw').getBoundingClientRect(),mouse=!e.deltaX&&(e.deltaMode||Math.abs(e.deltaY)>=100);e.preventDefault();
+ if(e.ctrlKey||e.metaKey||mouse)zoomAt(vz.k*Math.exp(-Math.max(-60,Math.min(60,e.deltaMode?e.deltaY*30:e.deltaY))*(mouse?.004:.01)),e.clientX-h.left,e.clientY-h.top);
+ else if(vz.k>1){vz.x-=e.deltaX;vz.y-=e.deltaY;cam()}},{passive:false});
+if(!coarse){let k0=1;$('hw').addEventListener('gesturestart',e=>{e.preventDefault();k0=vz.k});$('hw').addEventListener('gesturechange',e=>{e.preventDefault();const h=$('hw').getBoundingClientRect();zoomAt(k0*e.scale,e.clientX-h.left,e.clientY-h.top)})}
+$('hw').addEventListener('pointerdown',e=>{if(e.pointerType=='mouse'&&e.button)return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pts.size==2){if(stopDrag)stopDrag(true);pan=null;const[a,b]=[...pts.values()];pin={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,k:vz.k,m:[(a[0]+b[0])/2,(a[1]+b[1])/2]};dragged=true}
+ else if(pts.size==1&&!stopDrag&&vz.k>1.01)pan=[e.clientX,e.clientY,vz.x,vz.y,false]});
+addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pin&&pts.size>=2){const[a,b]=[...pts.values()],h=$('hw').getBoundingClientRect(),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];vz.x+=m[0]-pin.m[0];vz.y+=m[1]-pin.m[1];pin.m=m;zoomAt(pin.k*Math.hypot(a[0]-b[0],a[1]-b[1])/pin.d,m[0]-h.left,m[1]-h.top);dragged=true}
+ else if(pan){const x=e.clientX-pan[0],y=e.clientY-pan[1];if(pan[4]||Math.hypot(x,y)>7){pan[4]=true;dragged=true;vz.x=pan[2]+x;vz.y=pan[3]+y;cam()}}});
+const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pin=null;if(!pts.size)pan=null};addEventListener('pointerup',up);addEventListener('pointercancel',up);
+$('ph').onpointerdown=e=>{if(pts.size)return;dragged=false;if($('ph').classList.contains('lock'))return;const on=e.target.closest(HS),c=e.target.closest('.cp')||(!on&&coarse&&near(e,'.cp',12)),k=e.target.closest('.hit.k');if(!c&&!k||e.button)return;
+ const R=$('ph').getBoundingClientRect(),y0=e.clientY;let mv,undo;
+ if(c){const id=c.parentNode.dataset.id;if(!by[id])return info('비어 있는 칸입니다.');if(locked(id)){dragged=true;return deny(id,c)}const v1=val(Z,id),s0=fy(v1);undo=()=>setF(id,v1);tellF(id);c.classList.add('drag');mv=ev=>setF(id,yv(s0+(ev.clientY-y0)/R.height*1890))}
+ else{const h=HITS[k.dataset.h],v0=knv(Z,h);undo=()=>setK(h,v0);tellK(h);mv=ev=>setK(h,v0-(ev.clientY-y0)*.7)}
+ const el=c||k;dragged=true;el.setPointerCapture(e.pointerId);el.onpointermove=mv;const end=back=>{el.onpointermove=null;el.classList.remove('drag');stopDrag=null;if(back===true)undo()};stopDrag=end;el.onpointerup=el.onpointercancel=()=>end()};
+$('ph').ondblclick=e=>{const c=e.target.closest('.cp'),id=c&&c.parentNode.dataset.id;if(by[id]&&loc(Z,id)[0]=='main')setF(id,by[id].v)};
+$('ph').onkeydown=e=>{const t=e.target,d=e.key=='ArrowUp'?1:e.key=='ArrowDown'?-1:0;
+ if(d){if(t.classList.contains('cp')){const id=t.parentNode.dataset.id;if(by[id]){const v=val(Z,id);setF(id,v<=-90?(d>0?-60:v):v+d*.5)}}else if(t.classList.contains('k')){const h=HITS[t.dataset.h];setK(h,knv(Z,h)+d*5)}else return;e.preventDefault()}
+ else if((e.key=='Enter'||e.key==' ')&&t.matches(HS)){e.preventDefault();press(t)}};
+$('rs').onclick=()=>{lastS='c1';$('rl').scrollTop=0;$('zoom').hidden=true;Z=fresh();paint(Z);$('msg').innerHTML=HELLO};$('msg').innerHTML=HELLO;
+camRO.observe($('hw'));
+window.parseMixer=t=>{const r=parse(t);return r.ask?r:{...r,steps:compile(r.steps,r.lock)}};
+const start=d=>{let k=d?.c;if(!k)try{k=JSON.parse(localStorage.getItem(KEY))}catch{}if(k?.raw&&isScene(k.raw)||k&&!k.raw){CFG.file=k.file||'';CFG.al=k.al||{};CFG.lock=k.lock||[];setup(k.raw||'')}else setup('');Z=d?.Z?.ver==4?d.Z:fresh();list();hints();idle();tools();if(!CFG.raw)$('im').onclick();if(d?.q)show(d.q)},h=window.claude?.hot;
+h?.snapshot?.(()=>({q,Z,c:{raw:CFG.raw,file:CFG.file,al:CFG.al,lock:CFG.lock}}));h?.ready?h.ready(start):start(h?.data);
+}
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</body></html>
